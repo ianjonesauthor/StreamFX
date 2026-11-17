@@ -674,9 +674,20 @@
 
         socket.on('status_update', (msg) => { document.getElementById('status').innerText = 'Status: ' + msg; });
         
-        // Listen for live triggers and play audio on dashboard
+        // Debounce variables to prevent duplicate or overlapping audio playback
+        let lastPlayedSound = '';
+        let lastPlayTime = 0;
+
+        // Listen for live triggers and play audio on dashboard with duplicate guard
         socket.on('trigger_alert', (data) => {
             if (data.soundUrl) {
+                const now = Date.now();
+                if (data.soundUrl === lastPlayedSound && (now - lastPlayTime < 1000)) {
+                    return; // Ignore duplicate plays within 1 second
+                }
+                lastPlayedSound = data.soundUrl;
+                lastPlayTime = now;
+
                 stopPreview();
                 currentAudio = new Audio(data.soundUrl);
                 currentAudio.play().catch(e => console.log("Live alert audio play blocked or failed:", e));
