@@ -1,6 +1,6 @@
 {
   "Rose": "./tiktok_gift_images/gifts/581_Rose.webp",
-  "Heart Me": "./overlays/Heat_Me.png",
+  "Heart Me": "./tiktok_gift_images/gifts/316_Heart_Me.webp",
   "Love You": "https://raw.githubusercontent.com/ianjonesauthor/StreamFX/main/overlays/Love_you.png",
   "Hand Heart": "https://raw.githubusercontent.com/ianjonesauthor/StreamFX/main/overlays/Hand_Hearts.png",
   "Boxing Gloves": "https://raw.githubusercontent.com/ianjonesauthor/StreamFX/main/overlays/Boxing_Gloves.png",
@@ -10,5 +10,6 @@
   "Gamepad": "./tiktok_gift_images/gifts/368_LIVE_Ranking_Crown.webp",
   "Capybara": "./tiktok_gift_images/gifts/086_Capybara.webp",
   "Donuts": "./tiktok_gift_images/gifts/184_Doughnut.webp",
-  "DJ Vinyl": "./tiktok_gift_images/gifts/160_DJ_Vinyl.webp"
+  "DJ Vinyl": "./tiktok_gift_images/gifts/160_DJ_Vinyl.webp",
+  "GG": "./tiktok_gift_images/GG.png"
 }
