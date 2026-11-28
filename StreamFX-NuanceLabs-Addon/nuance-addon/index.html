@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StreamFX Nuance AI</title>
+<style>
+:root{color-scheme:dark;--bg:#090d16;--card:#111827;--surface:#080f1d;--line:#1e3a8a;--blue:#2563eb;--cyan:#25f4ee;--gold:#fbbf24;--red:#dc2626}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f8fafc;font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif;padding:14px;display:flex;justify-content:center}
+.shell{width:100%;max-width:480px;display:flex;flex-direction:column;gap:12px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px;box-shadow:0 8px 25px #0008}
+h1{font-size:20px;text-align:center;color:var(--gold);margin:0 0 4px;letter-spacing:.7px}h2{font-size:14px;margin:0 0 10px;color:var(--cyan);text-transform:uppercase;letter-spacing:.6px}
+.sub{text-align:center;color:#94a3b8;font-size:12px;margin:0 0 10px}.status{padding:8px 10px;background:#050810;border:1px solid #26344c;border-radius:8px;color:#93c5fd;text-align:center;font-size:12px}
+label{display:block;font-size:12px;color:#cbd5e1;margin:10px 0 5px}input,select{width:100%;padding:10px;border-radius:7px;border:1px solid #334155;background:var(--surface);color:white;font-size:13px}
+button{border:0;border-radius:8px;padding:10px 12px;font-weight:700;font-size:12px;color:white;background:var(--blue);cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.red{background:#b91c1c}.gold{background:#d97706;color:#111827}.dark{background:#172554;color:#bfdbfe;border:1px solid #1e40af}.row{display:flex;gap:8px}.row>*{flex:1}.hidden{display:none!important}
+.avatar-stage{position:relative;overflow:hidden;background:#030712;border:1px solid #24344f;border-radius:12px;min-height:230px;display:flex;align-items:center;justify-content:center}
+video{width:100%;height:300px;object-fit:contain;background:transparent}audio{display:none}.avatar-placeholder{position:absolute;color:#64748b;text-align:center;padding:20px;pointer-events:none}
+small,.hint{color:#94a3b8;font-size:11px}.queue{display:flex;flex-direction:column;gap:7px;max-height:190px;overflow:auto}.item{background:#080f1d;border:1px solid #25334a;border-radius:8px;padding:8px;font-size:12px}.itemhead{display:flex;justify-content:space-between;color:var(--cyan);margin-bottom:3px}.item button{padding:6px 8px;margin-top:6px}
+.log{max-height:120px;overflow:auto;font:11px/1.4 ui-monospace,monospace;color:#cbd5e1;background:#050810;padding:8px;border-radius:8px;white-space:pre-wrap}
+.keyrow{display:flex;gap:6px}.keyrow input{flex:1;min-width:0}.keyrow button{width:auto}
+body.overlay{padding:0;background:transparent;display:block;overflow:hidden}.overlay-shell{max-width:none;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;gap:0}.overlay-shell .card{width:100%;height:100%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;display:flex;align-items:center;justify-content:center;position:relative}.overlay-shell .avatar-stage{width:100%;height:100%;min-height:0;background:transparent;border:0;border-radius:0}.overlay-shell video{height:100%;max-height:100vh;object-fit:contain}.overlay-shell .avatar-placeholder{font-size:13px;background:#050810aa;border-radius:8px}.overlay-shell #overlayControls{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:min(280px,90vw);background:#090d16dd;padding:10px;border:1px solid #334155;border-radius:10px}.overlay-shell #overlayControls button{width:100%}
+</style>
+</head>
+<body>
+<div class="shell" id="app">
+  <section class="card">
+    <h1>STREAMFX · NUANCE AI</h1>
+    <p class="sub">Live AI co-host and TikTok comment reader</p>
+    <div class="status" id="status">Loading settings…</div>
+  </section>
+
+  <section class="card" id="settingsCard">
+    <h2>Comment reading</h2>
+    <label for="commentMode">Reading mode</label>
+    <select id="commentMode">
+      <option value="all">Read all comments</option>
+      <option value="selected">Selected comments only (manual approval)</option>
+      <option value="interactive">AI conversational replies</option>
+    </select>
+    <label for="persona">AI avatar / persona</label>
+    <select id="persona">
+      <option value="sam">Sam</option><option value="sonia">Sonia</option><option value="mira">Mira</option>
+    </select>
+    <label for="expressiveness">Avatar expressiveness</label>
+    <select id="expressiveness"><option value="0">Calm</option><option value="1" selected>Natural</option><option value="2">Expressive</option></select>
+    <label for="maxQueue">Maximum automatic comment queue</label>
+    <select id="maxQueue"><option>5</option><option>10</option><option selected>15</option><option>25</option><option>50</option></select>
+    <label for="apiKey">NuanceLabs API key</label>
+    <div class="keyrow"><input id="apiKey" type="password" autocomplete="off" placeholder="Paste API key (stored on this PC)"><button class="dark" id="toggleKey" type="button">Show</button></div>
+    <p class="hint" id="keyStatus">API key not configured.</p>
+    <div class="row"><button id="saveSettings">SAVE SETTINGS</button><button id="clearKey" class="dark" type="button">CLEAR KEY</button></div>
+    <p class="hint">Avatar changes apply to the next session. Your API key is sent to StreamFX's local server and is never placed in this page's source.</p>
+  </section>
+
+  <section class="card">
+    <h2>AI avatar</h2>
+    <div class="avatar-stage">
+      <video id="avatarVideo" autoplay playsinline></video><audio id="avatarAudio" autoplay></audio>
+      <div class="avatar-placeholder" id="placeholder">Start the AI session to load your avatar.</div>
+    </div>
+    <div class="row" style="margin-top:9px"><button id="startBtn" class="gold">START AI SESSION</button><button id="stopBtn" class="red" disabled>STOP SESSION</button></div>
+    <div class="row"><button id="muteBtn" class="dark" disabled>MUTE AI AUDIO</button><button id="testBtn" class="dark" disabled>TEST VOICE</button></div>
+  </section>
+
+  <section class="card" id="queueCard">
+    <h2>Comment queue <span id="queueCount">(0)</span></h2>
+    <p class="hint" id="modeHint">Connect StreamFX to TikTok LIVE to receive comments.</p>
+    <div class="queue" id="queue"></div>
+  </section>
+
+  <section class="card" id="activityCard">
+    <h2>Activity</h2><div class="log" id="activity">Nuance AI ready.</div>
+  </section>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script type="module">
+import { createNuanceConversation } from "https://esm.sh/@nuancelabs/js-sdk@0.40.0?bundle";
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const overlayMode = params.get("overlay") === "1";
+if (overlayMode) {
+  document.body.classList.add("overlay");
+  $("app").classList.add("overlay-shell");
+  ["settingsCard","queueCard","activityCard"].forEach(id => $(id).classList.add("hidden"));
+  $("app").querySelector(":scope > section:first-child").classList.add("hidden");
+  $("startBtn").textContent = "START AVATAR";
+  $("stopBtn").textContent = "STOP";
+}
+const socket = io();
+let settings = {commentMode:"all",persona:"sam",expressiveness:1,maxQueue:15,configured:false};
+let conversation = null;
+let connected = false;
+let sessionReady = false;
+let speaking = false;
+let muted = false;
+let queue = [];
+let pending = [];
+let activityLines = [];
+let processing = false;
+
+function status(message){ $("status").textContent = message; }
+function log(message){
+  activityLines.push(new Date().toLocaleTimeString()+"  "+message);
+  activityLines = activityLines.slice(-35);
+  $("activity").textContent = activityLines.join("\n");
+  $("activity").scrollTop = $("activity").scrollHeight;
+}
+function esc(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function paintQueue(){
+  $("queueCount").textContent = "("+queue.length+(settings.commentMode==="selected" ? " queued / "+pending.length+" awaiting approval" : " queued")+")";
+  const rows = [];
+  if(settings.commentMode==="selected"){
+    pending.forEach((item,index)=>rows.push(`<div class="item"><div class="itemhead"><b>@${esc(item.username)}</b><span>AWAITING APPROVAL</span></div><div>${esc(item.comment)}</div><button data-approve="${index}">READ THIS COMMENT</button></div>`));
+  }
+  queue.forEach(item=>rows.push(`<div class="item"><div class="itemhead"><b>@${esc(item.username)}</b><span>IN QUEUE</span></div><div>${esc(item.comment)}</div></div>`));
+  $("queue").innerHTML = rows.join("") || '<div class="hint">No comments waiting.</div>';
+  $("queue").querySelectorAll("[data-approve]").forEach(btn=>btn.addEventListener("click",()=>{
+    const item=pending.splice(Number(btn.dataset.approve),1)[0];
+    if(item){socket.emit("nuance_approve_comment",item);paintQueue();log("Approved @"+item.username+" for the AI overlay.");}
+  }));
+}
+async function loadSettings(){
+  try{
+    const response=await fetch("/api/nuance-settings");
+    if(!response.ok) throw new Error("Settings endpoint unavailable");
+    settings={...settings,...await response.json()};
+    $("commentMode").value=settings.commentMode;
+    $("persona").value=settings.persona;
+    $("expressiveness").value=String(settings.expressiveness);
+    $("maxQueue").value=String(settings.maxQueue);
+    $("keyStatus").textContent=settings.configured?"API key saved securely on this PC.":"API key not configured.";
+    $("modeHint").textContent=settings.commentMode==="selected"?"New comments wait for your approval.":settings.commentMode==="interactive"?"The AI will reply to viewers conversationally.":"The AI will read comments aloud in order.";
+    status(settings.configured?"Settings loaded · API key configured":"Add your NuanceLabs API key to begin.");
+  }catch(error){status("Could not load settings: "+error.message);log(error.message);}
+}
+async function saveSettings(clearKey=false){
+  const payload={
+    commentMode:$("commentMode").value,persona:$("persona").value,
+    expressiveness:Number($("expressiveness").value),maxQueue:Number($("maxQueue").value),
+    clearApiKey:clearKey
+  };
+  if($("apiKey").value.trim()) payload.apiKey=$("apiKey").value.trim();
+  try{
+    const response=await fetch("/api/nuance-settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    const data=await response.json();
+    if(!response.ok) throw new Error(data.error||"Could not save settings");
+    $("apiKey").value="";
+    await loadSettings();
+    log("Settings saved.");
+    if(connected) log("Restart the AI session to apply the selected avatar.");
+  }catch(error){status("Save failed: "+error.message);}
+}
+function commentReceived(data){
+  const item={username:String(data.username||"viewer").slice(0,80),comment:String(data.comment||"").trim().slice(0,500)};
+  if(!item.comment)return;
+  log("@"+item.username+": "+item.comment);
+  if(settings.commentMode==="selected"){
+    if(!overlayMode){pending.push(item);pending=pending.slice(-40);}
+  }else{
+    if(queue.length>=settings.maxQueue){log("Queue full; newest comment skipped.");return;}
+    queue.push(item);
+  }
+  paintQueue();processQueue();
+}
+async function processQueue(){
+  if(processing||!connected||!sessionReady||speaking||!queue.length)return;
+  processing=true;
+  const item=queue.shift();
+  paintQueue();
+  speaking=true;
+  const safeComment=item.comment.replace(/\s+/g," ").slice(0,500);
+  const instructions=settings.commentMode==="interactive"
+    ? `You are hosting a live stream. A viewer named @${item.username} commented: "${safeComment}". Reply directly to that viewer in one friendly, concise sentence. Do not read the comment back verbatim unless it makes sense.`
+    : `Read this TikTok viewer comment aloud exactly as written, without adding an answer or changing the wording. The viewer is @${item.username}. Comment: "${safeComment}".`;
+  try{
+    await conversation.append("instructions",instructions);
+    await conversation.sendInterfaceEvent({type:"response.create"});
+    log((settings.commentMode==="interactive"?"Responding to ":"Reading ")+ "@"+item.username);
+  }catch(error){speaking=false;log("Could not send comment to Nuance: "+error.message);}
+  processing=false;
+}
+async function startSession(){
+  if(connected)return;
+  if(!settings.configured){status("Add your NuanceLabs API key first.");return;}
+  $("startBtn").disabled=true;status("Connecting to NuanceLabs…");
+  try{
+    conversation=createNuanceConversation({
+      token:async()=>{
+        const response=await fetch("/api/nuance-token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({persona:settings.persona})});
+        const data=await response.json();
+        if(!response.ok)throw new Error(data.error||"Token request failed");
+        return data.token;
+      },
+      mediaDevices:{cameraEnabled:false}
+    });
+    conversation.onChange(event=>{
+      if(event.type==="state-changed"){
+        status("Nuance: "+event.state);
+        if(event.state==="connected"){connected=true;$("stopBtn").disabled=false;$("testBtn").disabled=false;$("muteBtn").disabled=false;$("placeholder").classList.add("hidden");}
+        if(event.state==="disconnected"||event.state==="failed"){connected=false;sessionReady=false;speaking=false;$("startBtn").disabled=false;$("stopBtn").disabled=true;}
+      }
+      if(event.type==="tracks-changed"){
+        conversation.avatar.videoTrack?.attach($("avatarVideo"));
+        conversation.avatar.audioTrack?.attach($("avatarAudio"));
+      }
+      if(event.type==="avatar-presented"){
+        conversation.sendInterfaceEvent({type:"response.create",response:{instructions:"Greet the livestream briefly as its AI co-host. Say you are ready to read viewer comments."}});
+      }
+      if(event.type==="session-ended"){connected=false;sessionReady=false;speaking=false;$("startBtn").disabled=false;$("stopBtn").disabled=true;status("Session ended: "+event.reason);}
+    });
+    conversation.onInterfaceEvent(event=>{
+      if(event.type==="session.started"){sessionReady=true;log("Nuance session ready.");if(conversation.user?.muteAudio){Promise.resolve(conversation.user.muteAudio()).catch(()=>{});}processQueue();}
+      if(event.type==="session.output_audio.done"){speaking=false;setTimeout(processQueue,350);}
+      if(event.type==="session.output_transcript.delta"){ /* transcript is spoken by the avatar */ }
+      if(event.type==="error"){log("Nuance error: "+(event.message||event.code||"Unknown error"));}
+    });
+    await conversation.connect();
+    connected=true;$("stopBtn").disabled=false;
+    log("Nuance session connected. Browser microphone may be requested by the live SDK; StreamFX mutes its input after connection.");
+  }catch(error){
+    connected=false;sessionReady=false;$("startBtn").disabled=false;
+    status("Connection failed: "+error.message);log("Connection failed: "+error.message);
+  }
+}
+async function stopSession(){
+  if(conversation){try{await conversation.disconnect();}catch(e){}}
+  conversation=null;connected=false;sessionReady=false;speaking=false;processing=false;
+  $("startBtn").disabled=false;$("stopBtn").disabled=true;$("testBtn").disabled=true;$("muteBtn").disabled=true;
+  $("placeholder").classList.remove("hidden");status("AI session stopped.");log("Session stopped.");
+}
+$("saveSettings").addEventListener("click",()=>saveSettings(false));
+$("clearKey").addEventListener("click",()=>{if(confirm("Remove the saved NuanceLabs API key from this PC?"))saveSettings(true);});
+$("toggleKey").addEventListener("click",()=>{const field=$("apiKey");field.type=field.type==="password"?"text":"password";$("toggleKey").textContent=field.type==="password"?"Show":"Hide";});
+$("startBtn").addEventListener("click",startSession);
+$("stopBtn").addEventListener("click",stopSession);
+$("testBtn").addEventListener("click",async()=>{if(!conversation||!sessionReady)return;try{await conversation.append("instructions","Say a short voice test: StreamFX Nuance AI is working.");await conversation.sendInterfaceEvent({type:"response.create"});}catch(e){log(e.message);}});
+$("muteBtn").addEventListener("click",()=>{if(!conversation?.avatar)return;muted=!muted;if(muted)conversation.avatar.muteAudio();else conversation.avatar.unmuteAudio();$("muteBtn").textContent=muted?"UNMUTE AI AUDIO":"MUTE AI AUDIO";});
+socket.on("tiktok_chat",commentReceived);
+socket.on("nuance_approved_comment",data=>{
+  if(settings.commentMode!=="selected")return;
+  const item={username:String(data.username||"viewer").slice(0,80),comment:String(data.comment||"").trim().slice(0,500),manual:true};
+  if(!item.comment||queue.length>=settings.maxQueue)return;
+  queue.push(item);paintQueue();processQueue();
+});
+$("commentMode").addEventListener("change",()=>{settings.commentMode=$("commentMode").value;$("modeHint").textContent=settings.commentMode==="selected"?"New comments wait for your approval.":settings.commentMode==="interactive"?"The AI will reply to viewers conversationally.":"The AI will read comments aloud in order.";});
+loadSettings();paintQueue();
+</script>
+</body>
+</html>

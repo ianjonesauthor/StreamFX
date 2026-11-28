@@ -8,6 +8,7 @@ const path = require('path');
 const { exec } = require('child_process');
 
 app.use(express.static(__dirname));
+app.use("/nuance", express.static(path.join(__dirname, "nuance-addon"))); // STREAMFX_NUANCE_ADDON
 app.use(express.static('public'));
 app.use(express.json());
 
@@ -29,6 +30,7 @@ const giftBindingsPath = path.join(boundUsersDir, 'gift_bindings.json');
 const userImagesPath = path.join(boundUsersDir, 'user_images.json');
 const giftImagesPath = path.join(boundUsersDir, 'gift_images.json');
 const defaultSettingsPath = path.join(boundUsersDir, 'default_settings.json');
+const nuanceSettingsPath = path.join(boundUsersDir, "nuance_settings.json");
 const giftsTxtPath = path.join(giftDir, 'gifts.txt');
 const joinedUsersPath = path.join(boundUsersDir, 'users.txt');
 
@@ -44,6 +46,7 @@ let giftBindings = loadJSON(giftBindingsPath);
 let userImages = loadJSON(userImagesPath);
 let giftImages = loadJSON(giftImagesPath);
 let defaultSettings = loadJSON(defaultSettingsPath);
+let nuanceSettings = loadJSON(nuanceSettingsPath);
 
 // Helper to sort and save users alphabetically
 const addAndSortUser = (username) => {
@@ -109,7 +112,15 @@ io.on('connection', (socket) => {
         fs.writeFileSync(defaultSettingsPath, JSON.stringify(data, null, 2));
     });
 
-    socket.on('trigger_alert', (data) => {
+    socket.on('nuance_approve_comment', (data) => {
+            if (!data || typeof data.comment !== 'string') return;
+            io.emit('nuance_approved_comment', {
+                username: String(data.username || 'viewer').slice(0, 80),
+                comment: data.comment.trim().slice(0, 500)
+            });
+        });
+
+        socket.on('trigger_alert', (data) => {
         io.emit('trigger_alert', data);
     });
 
@@ -125,6 +136,16 @@ io.on('connection', (socket) => {
             tiktokConnection = new WebcastPushConnection(username);
             await tiktokConnection.connect();
             io.emit('status_update', 'Connected to @' + username);
+
+            // Forward TikTok chat to the optional NuanceLabs add-on.
+            tiktokConnection.on('chat', (d) => {
+                const comment = String(d.comment || d.text || '').trim();
+                if (!comment) return;
+                io.emit('tiktok_chat', {
+                    username: String(d.uniqueId || d.nickname || 'viewer').slice(0, 80),
+                    comment: comment.slice(0, 500)
+                });
+            });
             
             tiktokConnection.on('gift', (d) => {
                 const giftName = d.giftName;
@@ -218,6 +239,72 @@ app.post('/git-sync', (req, res) => {
         res.json({ success: true, message: 'Successfully synced StreamFX Live folder to GitHub!' });
     });
 });
+
+// STREAMFX_NUANCE_ADDON_BEGIN
+const allowedNuancePersonas = new Set(["sam", "sonia", "mira"]);
+const allowedCommentModes = new Set(["all", "selected", "interactive"]);
+
+app.get("/api/nuance-settings", (req, res) => {
+    res.json({
+        configured: Boolean(nuanceSettings.apiKey),
+        commentMode: allowedCommentModes.has(nuanceSettings.commentMode) ? nuanceSettings.commentMode : "all",
+        persona: allowedNuancePersonas.has(nuanceSettings.persona) ? nuanceSettings.persona : "sam",
+        expressiveness: Number.isFinite(Number(nuanceSettings.expressiveness)) ? Math.max(0, Math.min(2, Number(nuanceSettings.expressiveness))) : 1,
+        maxQueue: Number.isFinite(Number(nuanceSettings.maxQueue)) ? Math.max(1, Math.min(50, Number(nuanceSettings.maxQueue))) : 15
+    });
+});
+
+app.post("/api/nuance-settings", (req, res) => {
+    const body = req.body || {};
+    const next = { ...nuanceSettings };
+    if (typeof body.apiKey === "string" && body.apiKey.trim()) next.apiKey = body.apiKey.trim();
+    if (body.clearApiKey === true) next.apiKey = "";
+    if (allowedCommentModes.has(body.commentMode)) next.commentMode = body.commentMode;
+    if (allowedNuancePersonas.has(body.persona)) next.persona = body.persona;
+    if (body.expressiveness !== undefined) {
+        const value = Number(body.expressiveness);
+        if (Number.isFinite(value)) next.expressiveness = Math.max(0, Math.min(2, value));
+    }
+    if (body.maxQueue !== undefined) {
+        const value = Number(body.maxQueue);
+        if (Number.isFinite(value)) next.maxQueue = Math.max(1, Math.min(50, Math.round(value)));
+    }
+    nuanceSettings = next;
+    fs.writeFileSync(nuanceSettingsPath, JSON.stringify(nuanceSettings, null, 2), { mode: 0o600 });
+    res.json({ success: true, configured: Boolean(nuanceSettings.apiKey) });
+});
+
+app.post("/api/nuance-token", async (req, res) => {
+    if (!nuanceSettings.apiKey) return res.status(400).json({ error: "Add your NuanceLabs API key in the Nuance AI settings first." });
+    const persona = allowedNuancePersonas.has(req.body && req.body.persona) ? req.body.persona : (allowedNuancePersonas.has(nuanceSettings.persona) ? nuanceSettings.persona : "sam");
+    const expressiveness = Number.isFinite(Number(nuanceSettings.expressiveness)) ? Math.max(0, Math.min(2, Number(nuanceSettings.expressiveness))) : 1;
+    try {
+        const response = await fetch("https://api.nuancelabs.ai/session-tokens", {
+            method: "POST",
+            headers: {
+                "Authorization": "Bearer " + nuanceSettings.apiKey,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                interface: "nuance_live",
+                personality: {
+                    persona_id: persona,
+                    system_prompt: "You are the friendly, quick-witted AI co-host for a TikTok livestream. Speak naturally and clearly, keep replies concise, and never claim to be human. You are reading viewer comments supplied by StreamFX."
+                },
+                interface_setup: { video: { input: { camera: false } }, runtime_tools: { end_call: false } },
+                expressiveness,
+                end_user_id: "streamfx-local"
+            })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) return res.status(response.status).json({ error: data.detail || data.message || "NuanceLabs rejected the session request.", code: data.code || null });
+        if (!data.token) return res.status(502).json({ error: "NuanceLabs did not return a session token." });
+        res.json({ token: data.token, warnings: data.warnings || [] });
+    } catch (error) {
+        res.status(502).json({ error: "Could not reach NuanceLabs: " + error.message });
+    }
+});
+// STREAMFX_NUANCE_ADDON_END
 
 // APIs
 app.get('/get-user-bindings', (req, res) => res.json(userBindings));

@@ -1,0 +1,10 @@
+To enable the optional GitHub APK build:
+1. Extract this ZIP.
+2. Upload BOTH items into the root of your existing StreamFX GitHub repository:
+   - the StreamFX-Mobile-Android folder
+   - the .github folder
+3. Commit the files.
+4. In GitHub, open Actions > Build StreamFX Mobile APK > Run workflow.
+5. Download the StreamFX-Mobile-debug-apk artifact from the completed run.
+
+This does not replace, edit, or restart server.js. The APK connects to the PC server using its LAN IPv4 address on port 3000.
