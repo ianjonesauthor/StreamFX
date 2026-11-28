@@ -1,0 +1,541 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StreamFX AI Avatar</title>
+
+<style>
+* { box-sizing: border-box; }
+
+html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: transparent;
+    font-family: Arial, sans-serif;
+}
+
+#stage {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+}
+
+#avatarVideo {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: transparent;
+}
+
+#avatarAudio { display: none; }
+
+#placeholder {
+    position: absolute;
+    color: white;
+    background: #101827cc;
+    padding: 12px 16px;
+    border-radius: 8px;
+    text-align: center;
+    max-width: 90%;
+    font-size: 13px;
+}
+
+#toolbar {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 10;
+    display: flex;
+    gap: 7px;
+}
+
+#toolbar button,
+#avatarPicker {
+    color: white;
+    background: #101827e8;
+    border: 1px solid #64748b;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+#status {
+    position: fixed;
+    bottom: 10px;
+    left: 12px;
+    color: white;
+    background: #101827cc;
+    padding: 6px 9px;
+    border-radius: 6px;
+    font-size: 11px;
+    display: none;
+}
+
+.hidden { display: none !important; }
+</style>
+</head>
+
+<body>
+
+<div id="stage">
+    <video id="avatarVideo" autoplay playsinline></video>
+    <audio id="avatarAudio" autoplay></audio>
+    <div id="placeholder">Connecting to StreamFX AI...</div>
+</div>
+
+<div id="toolbar">
+    <select id="avatarPicker" title="Change AI avatar">
+        <option value="sam">Sam</option>
+        <option value="sonia">Sonia</option>
+        <option value="mira">Mira</option>
+    </select>
+    <button id="hideControls">Hide</button>
+</div>
+
+<div id="status"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+
+<script type="module">
+
+import {
+    createNuanceConversation
+} from "https://esm.sh/@nuancelabs/js-sdk@0.40.0?bundle";
+
+const $ = id => document.getElementById(id);
+
+const socket = io();
+
+let settings = {};
+let conversation = null;
+let connected = false;
+let sessionReady = false;
+let speaking = false;
+let processing = false;
+let switching = false;
+let queue = [];
+
+function status(message) {
+    $("status").textContent = message;
+    $("status").style.display = message ? "block" : "none";
+}
+
+function placeholder(message, show = true) {
+    $("placeholder").textContent = message;
+    $("placeholder").classList.toggle("hidden", !show);
+}
+
+async function loadSettings() {
+    const response = await fetch("/api/nuance-settings", {
+        cache: "no-store"
+    });
+
+    if (!response.ok) {
+        throw new Error("Cannot load StreamFX settings.");
+    }
+
+    settings = await response.json();
+
+    $("avatarPicker").value = settings.persona || "sam";
+
+    if (!settings.configured) {
+        throw new Error(
+            "Save your API key on the main /nuance/ settings page first."
+        );
+    }
+}
+
+async function saveAvatar(persona) {
+
+    // Only avatar settings are sent.
+    // The API key remains saved on the StreamFX server.
+
+    const payload = {
+        commentMode: settings.commentMode,
+        persona: persona,
+        expressiveness: Number(settings.expressiveness ?? 1),
+        maxQueue: Number(settings.maxQueue ?? 15)
+    };
+
+    const response = await fetch("/api/nuance-settings", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(data.error || "Could not save avatar.");
+    }
+
+    settings = {
+        ...settings,
+        ...payload,
+        configured: true
+    };
+}
+
+async function startAI() {
+
+    if (connected || switching) return;
+
+    if (!settings.configured) {
+        placeholder("Configure NuanceLabs on the main settings page.");
+        return;
+    }
+
+    placeholder("Connecting to " + settings.persona + "...");
+
+    status("Connecting...");
+
+    try {
+
+        conversation = createNuanceConversation({
+
+            token: async () => {
+
+                const response = await fetch(
+                    "/api/nuance-token",
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            persona: settings.persona
+                        })
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.error || "Token request failed"
+                    );
+                }
+
+                return data.token;
+            },
+
+            mediaDevices: {
+                cameraEnabled: false
+            }
+        });
+
+        conversation.onChange(event => {
+
+            if (event.type === "state-changed") {
+
+                if (event.state === "connected") {
+                    connected = true;
+                    status("AI connected · " + settings.persona);
+                }
+
+                if (
+                    event.state === "disconnected" ||
+                    event.state === "failed"
+                ) {
+                    connected = false;
+                    sessionReady = false;
+                    speaking = false;
+                }
+            }
+
+            if (event.type === "tracks-changed") {
+
+                conversation?.avatar?.videoTrack?.attach(
+                    $("avatarVideo")
+                );
+
+                conversation?.avatar?.audioTrack?.attach(
+                    $("avatarAudio")
+                );
+            }
+
+            if (event.type === "avatar-presented") {
+
+                conversation?.sendInterfaceEvent({
+                    type: "response.create",
+                    response: {
+                        instructions:
+                            "Greet the livestream briefly as its AI co-host and say you are ready to read viewer comments."
+                    }
+                });
+            }
+
+            if (event.type === "session-ended") {
+                connected = false;
+                sessionReady = false;
+                speaking = false;
+            }
+        });
+
+        conversation.onInterfaceEvent(event => {
+
+            if (event.type === "session.started") {
+
+                sessionReady = true;
+
+                if (conversation?.user?.muteAudio) {
+                    Promise.resolve(
+                        conversation.user.muteAudio()
+                    ).catch(() => {});
+                }
+
+                status("Live · " + settings.persona);
+
+                processQueue();
+            }
+
+            if (event.type === "session.output_audio.done") {
+                speaking = false;
+                setTimeout(processQueue, 350);
+            }
+
+            if (event.type === "error") {
+                status(
+                    "AI error: " +
+                    (event.message || event.code || "Unknown error")
+                );
+            }
+        });
+
+        await conversation.connect();
+
+        connected = true;
+
+    } catch (error) {
+
+        connected = false;
+        sessionReady = false;
+
+        placeholder("AI connection failed.");
+
+        status(error.message);
+
+        try {
+            await conversation?.disconnect();
+        } catch (_) {}
+
+        conversation = null;
+    }
+}
+
+async function stopAI() {
+
+    const oldConversation = conversation;
+
+    conversation = null;
+    connected = false;
+    sessionReady = false;
+    speaking = false;
+    processing = false;
+
+    if (oldConversation) {
+        try {
+            await oldConversation.disconnect();
+        } catch (_) {}
+    }
+
+    $("avatarVideo").srcObject = null;
+    $("avatarAudio").srcObject = null;
+}
+
+async function changeAvatar(persona) {
+
+    if (
+        !persona ||
+        persona === settings.persona ||
+        switching
+    ) return;
+
+    switching = true;
+
+    $("avatarPicker").disabled = true;
+
+    const wasRunning =
+        connected || sessionReady || !!conversation;
+
+    placeholder("Switching to " + persona + "...");
+
+    status("Changing AI avatar...");
+
+    try {
+
+        if (wasRunning) {
+            await stopAI();
+        }
+
+        await saveAvatar(persona);
+
+        if (wasRunning) {
+            await startAI();
+        } else {
+            placeholder(persona + " selected.", true);
+            status("Avatar saved · " + persona);
+        }
+
+    } catch (error) {
+
+        status("Avatar switch failed: " + error.message);
+
+        $("avatarPicker").value = settings.persona || "sam";
+
+        if (wasRunning && !connected) {
+            await startAI();
+        }
+
+    } finally {
+
+        switching = false;
+        $("avatarPicker").disabled = false;
+    }
+}
+
+function receiveComment(data) {
+
+    if (!data) return;
+
+    if (settings.commentMode === "selected") return;
+
+    const comment = {
+        username: String(data.username || "viewer").slice(0, 80),
+        comment: String(data.comment || "")
+            .trim()
+            .replace(/\s+/g, " ")
+            .slice(0, 500)
+    };
+
+    if (!comment.comment) return;
+
+    if (queue.length >= Number(settings.maxQueue || 15)) {
+        return;
+    }
+
+    queue.push(comment);
+
+    processQueue();
+}
+
+async function processQueue() {
+
+    if (
+        processing ||
+        !connected ||
+        !sessionReady ||
+        speaking ||
+        !queue.length ||
+        !conversation
+    ) return;
+
+    processing = true;
+
+    const item = queue.shift();
+
+    speaking = true;
+
+    const instructions =
+        settings.commentMode === "interactive"
+        ? `You are hosting a live stream. A viewer named @${item.username} commented: "${item.comment}". Reply directly in one friendly, concise sentence.`
+        : `Read this TikTok viewer comment aloud exactly as written, without changing the wording. Viewer: @${item.username}. Comment: "${item.comment}".`;
+
+    try {
+
+        await conversation.append(
+            "instructions",
+            instructions
+        );
+
+        await conversation.sendInterfaceEvent({
+            type: "response.create"
+        });
+
+    } catch (error) {
+
+        speaking = false;
+        status("Comment error: " + error.message);
+
+    } finally {
+
+        processing = false;
+    }
+}
+
+// TikTok comments from StreamFX
+socket.on("tiktok_chat", receiveComment);
+
+// Approved comments when using selected-only mode
+socket.on("nuance_approved_comment", data => {
+
+    if (settings.commentMode !== "selected") return;
+
+    const item = {
+        username: String(data?.username || "viewer").slice(0, 80),
+        comment: String(data?.comment || "").trim().slice(0, 500)
+    };
+
+    if (!item.comment) return;
+
+    if (queue.length >= Number(settings.maxQueue || 15)) return;
+
+    queue.push(item);
+
+    processQueue();
+});
+
+// Avatar selector
+$("avatarPicker").addEventListener("change", event => {
+    changeAvatar(event.target.value);
+});
+
+// Hide controls
+$("hideControls").addEventListener("click", () => {
+    $("toolbar").classList.add("hidden");
+    status("");
+});
+
+// Alt + A brings controls back
+document.addEventListener("keydown", event => {
+
+    if (event.altKey && event.key.toLowerCase() === "a") {
+        $("toolbar").classList.toggle("hidden");
+    }
+});
+
+window.addEventListener("beforeunload", () => {
+    try {
+        conversation?.disconnect();
+    } catch (_) {}
+});
+
+// Start automatically
+(async () => {
+
+    try {
+        await loadSettings();
+        await startAI();
+
+    } catch (error) {
+
+        placeholder(error.message);
+        status(error.message);
+    }
+
+})();
+
+</script>
+</body>
+</html>
