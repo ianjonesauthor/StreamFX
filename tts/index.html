@@ -1,0 +1,156 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StreamFX Chat TTS</title>
+<style>
+html,body {
+    margin:0;
+    padding:0;
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    background:transparent;
+}
+</style>
+</head>
+<body>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+/* STREAMFX NATIVE CHAT TTS - @imjonesauthor */
+
+const socket = io();
+
+let settings = {
+    enabled:false,
+    defaultVoice:'',
+    rate:1,
+    pitch:1,
+    volume:1,
+    users:{}
+};
+
+let voiceList = [];
+let speechQueue = [];
+let speaking = false;
+
+const MAX_QUEUE = 12;
+
+function refreshVoices() {
+    voiceList = speechSynthesis.getVoices();
+}
+
+speechSynthesis.onvoiceschanged = refreshVoices;
+refreshVoices();
+
+async function loadSettings() {
+    try {
+        const response = await fetch('/api/tts-settings');
+        if (response.ok) {
+            settings = await response.json();
+        }
+    } catch (error) {
+        console.error('TTS settings could not be loaded:',error);
+    }
+}
+
+socket.on('tts_settings_updated',updated => {
+    settings = updated;
+
+    if (!settings.enabled) {
+        speechQueue = [];
+        speechSynthesis.cancel();
+        speaking = false;
+    }
+});
+
+function cleanText(value) {
+    return String(value || '')
+        .replace(/https?:\/\/\S+/gi,'link')
+        .replace(/[\r\n\t]+/g,' ')
+        .replace(/\s+/g,' ')
+        .trim()
+        .slice(0,250);
+}
+
+function handleChat(data) {
+    if (!settings.enabled || !data) return;
+
+    const username = String(data.username || 'viewer')
+        .toLowerCase()
+        .trim();
+
+    const comment = cleanText(data.comment);
+
+    if (!comment) return;
+    if (comment.startsWith('/') || comment.startsWith('!')) return;
+
+    const userSettings = settings.users && settings.users[username];
+
+    if (userSettings && userSettings.enabled === false) return;
+
+    const voiceName = userSettings && userSettings.voice
+        ? userSettings.voice
+        : settings.defaultVoice;
+
+    speechQueue.push({
+        text: username + ' says: ' + comment,
+        voice:voiceName
+    });
+
+    if (speechQueue.length > MAX_QUEUE) {
+        speechQueue.shift();
+    }
+
+    processQueue();
+}
+
+function processQueue() {
+    if (speaking || !speechQueue.length || !settings.enabled) return;
+
+    const item = speechQueue.shift();
+    speaking = true;
+
+    const utterance = new SpeechSynthesisUtterance(item.text);
+
+    const selectedVoice = voiceList.find(v => v.name === item.voice);
+
+    if (selectedVoice) {
+        utterance.voice = selectedVoice;
+    }
+
+    utterance.rate = Number(settings.rate) || 1;
+    utterance.pitch = Number(settings.pitch) || 1;
+    utterance.volume = settings.volume === undefined
+        ? 1
+        : Number(settings.volume);
+
+    utterance.onend = () => {
+        speaking = false;
+        processQueue();
+    };
+
+    utterance.onerror = () => {
+        speaking = false;
+        processQueue();
+    };
+
+    speechSynthesis.speak(utterance);
+}
+
+socket.on('tts_chat',handleChat);
+
+loadSettings();
+
+setInterval(() => {
+    if (!speaking && speechQueue.length) {
+        processQueue();
+    }
+},500);
+
+</script>
+</body>
+</html>

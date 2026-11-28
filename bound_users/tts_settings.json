@@ -1,0 +1,89 @@
+{
+  "enabled": false,
+  "defaultVoice": "Google US English",
+  "rate": 1,
+  "pitch": 1,
+  "volume": 1,
+  "users": {
+    "absinthe_00": {
+      "enabled": true,
+      "voice": ""
+    },
+    "bra_wash": {
+      "enabled": true,
+      "voice": ""
+    },
+    "doom907": {
+      "enabled": true,
+      "voice": ""
+    },
+    "gnarpaws": {
+      "enabled": true,
+      "voice": ""
+    },
+    "hellosausagebooks": {
+      "enabled": true,
+      "voice": ""
+    },
+    "imikebeardva": {
+      "enabled": true,
+      "voice": ""
+    },
+    "imjonesauthor": {
+      "enabled": true,
+      "voice": ""
+    },
+    "jenjen69300": {
+      "enabled": true,
+      "voice": ""
+    },
+    "laura.r.reads": {
+      "enabled": true,
+      "voice": ""
+    },
+    "mario5ive": {
+      "enabled": true,
+      "voice": ""
+    },
+    "missmeanface": {
+      "enabled": true,
+      "voice": ""
+    },
+    "quietgrinds": {
+      "enabled": true,
+      "voice": ""
+    },
+    "sherriberry351": {
+      "enabled": true,
+      "voice": ""
+    },
+    "sirflanksalot_71": {
+      "enabled": true,
+      "voice": ""
+    },
+    "thatcanadiangamergirl": {
+      "enabled": true,
+      "voice": ""
+    },
+    "thatsdaddyv2you": {
+      "enabled": true,
+      "voice": ""
+    },
+    "vickie_books": {
+      "enabled": true,
+      "voice": ""
+    },
+    "yummyzigzag01": {
+      "enabled": true,
+      "voice": ""
+    },
+    "yummyzigzag4": {
+      "enabled": true,
+      "voice": "Microsoft Hazel - English (United Kingdom)"
+    },
+    "zek39163": {
+      "enabled": true,
+      "voice": "Microsoft Hazel - English (United Kingdom)"
+    }
+  }
+}

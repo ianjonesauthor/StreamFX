@@ -1,725 +1,1289 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>StreamFX Live - Dashboard</title>
-    <style>
-        :root {
-            --bg-dark: #090d16;
-            --card-bg: #111827;
-            --surface-bg: #0b1120;
-            --border-blue: #1e3a8a;
-            --primary-blue: #2563eb;
-            --bright-blue: #3b82f6;
-            --crimson-red: #dc2626;
-            --bright-red: #ef4444;
-            --royal-gold: #f59e0b;
-            --bright-gold: #fbbf24;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StreamFX Live - Dashboard</title>
 
-        body { 
-            background: var(--bg-dark); 
-            color: #f8fafc; 
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
-            margin: 0;
-            padding: 15px;
-            display: flex;
-            justify-content: center;
-        }
+<style>
+:root {
+    --bg-dark:#090d16;
+    --card-bg:#111827;
+    --surface-bg:#0b1120;
+    --border-blue:#1e3a8a;
+    --primary-blue:#2563eb;
+    --bright-blue:#3b82f6;
+    --crimson-red:#dc2626;
+    --bright-red:#ef4444;
+    --royal-gold:#f59e0b;
+    --bright-gold:#fbbf24;
+}
 
-        .deck-container {
-            width: 100%;
-            max-width: 480px;
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-        }
+* { box-sizing:border-box; }
 
-        .card { 
-            background: var(--card-bg); 
-            padding: 16px; 
-            border-radius: 14px; 
-            border: 1px solid var(--border-blue); 
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
-        }
+body {
+    background:var(--bg-dark);
+    color:#f8fafc;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    margin:0;
+    padding:15px;
+    display:flex;
+    justify-content:center;
+}
 
-        h2 { 
-            color: var(--bright-gold); 
-            margin: 0 0 10px 0;
-            font-size: 1.35rem;
-            text-align: center;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-            text-shadow: 0 2px 8px rgba(245, 158, 11, 0.35);
-        }
+.dashboard-layout {
+    width:100%;
+    max-width:1050px;
+    display:grid;
+    grid-template-columns:minmax(0,480px) minmax(260px,300px);
+    gap:15px;
+    align-items:start;
+    justify-content:center;
+}
 
-        h3 { 
-            margin: 0 0 10px 0;
-            font-size: 0.95rem;
-            text-align: center;
-            letter-spacing: 0.8px;
-            text-transform: uppercase;
-        }
+.deck-container {
+    width:100%;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+}
 
-        .log-container { 
-            display: grid; 
-            grid-template-columns: 1fr 1fr; 
-            gap: 8px; 
-        }
+.card {
+    background:var(--card-bg);
+    padding:16px;
+    border-radius:14px;
+    border:1px solid var(--border-blue);
+    box-shadow:0 6px 20px rgba(0,0,0,.65);
+}
 
-        @media (max-width: 380px) {
-            .log-container { grid-template-columns: 1fr; }
-        }
+h2 {
+    color:var(--bright-gold);
+    margin:0 0 10px;
+    font-size:1.35rem;
+    text-align:center;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    text-shadow:0 2px 8px rgba(245,158,11,.35);
+}
 
-        .log-box { 
-            background: #050810; 
-            height: 110px; 
-            overflow-y: scroll; 
-            padding: 8px; 
-            border-radius: 8px; 
-            border: 1px solid var(--border-blue); 
-            font-family: monospace; 
-            font-size: 11px; 
-            scroll-behavior: smooth; 
-        }
-        #log { color: var(--bright-gold); } 
-        #giftLog { color: #60a5fa; }
+h3 {
+    margin:0 0 10px;
+    font-size:.95rem;
+    text-align:center;
+    letter-spacing:.8px;
+    text-transform:uppercase;
+}
 
-        input, select { 
-            padding: 10px; 
-            margin: 4px 0 8px 0; 
-            width: 100%; 
-            border-radius: 6px; 
-            border: 1px solid var(--border-blue); 
-            background: var(--surface-bg);
-            color: #fff;
-            box-sizing: border-box; 
-            font-size: 13px;
-        }
-        input:focus, select:focus { outline: none; border-color: var(--royal-gold); }
+.log-container {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:8px;
+}
 
-        button { 
-            padding: 10px 12px; 
-            margin: 4px 0; 
-            width: 100%; 
-            border-radius: 6px; 
-            border: none; 
-            box-sizing: border-box;
-            background: var(--crimson-red); 
-            color: white; 
-            cursor: pointer; 
-            font-weight: bold; 
-            font-size: 12px;
-            letter-spacing: 0.4px;
-            transition: transform 0.1s ease, filter 0.15s ease;
-        }
-        button:hover { filter: brightness(1.12); }
-        button:active { transform: scale(0.98); }
+.log-box {
+    background:#050810;
+    height:110px;
+    overflow-y:auto;
+    padding:8px;
+    border-radius:8px;
+    border:1px solid var(--border-blue);
+    font-family:monospace;
+    font-size:11px;
+}
 
-        .deck-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        .controls { display: flex; gap: 6px; }
-        .controls button { flex: 1; }
+#log { color:var(--bright-gold); }
+#giftLog { color:#60a5fa; }
 
-        .btn-blue { background: linear-gradient(135deg, #1d4ed8, #2563eb); color: #fff; border: 1px solid #3b82f6; }
-        .btn-red { background: linear-gradient(135deg, #b91c1c, #dc2626); color: #fff; border: 1px solid #ef4444; }
-        .btn-gold { background: linear-gradient(135deg, #d97706, #f59e0b); color: #090d16; border: 1px solid #fbbf24; }
-        .btn-dark-blue { background: #172554; color: #93c5fd; border: 1px solid #1e40af; }
-        .btn-mini { width: auto; padding: 3px 8px; font-size: 10px; margin: 0; background: #172554; color: #fbbf24; border: 1px solid #1e40af; }
+input,select {
+    padding:10px;
+    margin:4px 0 8px;
+    width:100%;
+    border-radius:6px;
+    border:1px solid var(--border-blue);
+    background:var(--surface-bg);
+    color:#fff;
+    font-size:13px;
+}
 
-        .image-preview-container { 
-            display: flex; 
-            align-items: center; 
-            gap: 12px; 
-            margin-top: 10px; 
-            background: var(--surface-bg);
-            padding: 8px;
-            border-radius: 8px;
-            border: 1px solid var(--border-blue);
-        }
-        .preview-box { 
-            width: 56px; 
-            height: 56px; 
-            background: #050810; 
-            border: 2px dashed var(--royal-gold); 
-            border-radius: 8px; 
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
-            overflow: hidden; 
-            flex-shrink: 0; 
-        }
-        .preview-box img { width: 100%; height: 100%; object-fit: cover; display: none; }
+input:focus,select:focus {
+    outline:none;
+    border-color:var(--royal-gold);
+}
 
-        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5, 8, 16, 0.88); z-index: 1000; }
-        .modal-content { 
-            background: var(--card-bg); 
-            margin: 15% auto; 
-            padding: 20px; 
-            width: 85%; 
-            max-width: 380px;
-            border-radius: 14px; 
-            border: 2px solid var(--royal-gold); 
-            text-align: center; 
-            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
-        }
+button {
+    padding:10px 12px;
+    margin:4px 0;
+    width:100%;
+    border-radius:6px;
+    border:none;
+    background:var(--crimson-red);
+    color:white;
+    cursor:pointer;
+    font-weight:bold;
+    font-size:12px;
+    letter-spacing:.4px;
+    transition:transform .1s ease,filter .15s ease;
+}
 
-        #unlockOverlay { 
-            position: fixed; 
-            top: 0; 
-            left: 0; 
-            width: 100%; 
-            height: 100%; 
-            background: var(--bg-dark); 
-            z-index: 9999; 
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
-        }
+button:hover { filter:brightness(1.12); }
+button:active { transform:scale(.98); }
 
-        .flex-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-        small { font-size: 11px; color: #cbd5e1; }
-    </style>
+.deck-grid {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:8px;
+}
+
+.controls { display:flex; gap:6px; }
+.controls button { flex:1; }
+
+.btn-blue {
+    background:linear-gradient(135deg,#1d4ed8,#2563eb);
+    color:#fff;
+    border:1px solid #3b82f6;
+}
+
+.btn-red {
+    background:linear-gradient(135deg,#b91c1c,#dc2626);
+    color:#fff;
+    border:1px solid #ef4444;
+}
+
+.btn-gold {
+    background:linear-gradient(135deg,#d97706,#f59e0b);
+    color:#090d16;
+    border:1px solid #fbbf24;
+}
+
+.btn-dark-blue {
+    background:#172554;
+    color:#93c5fd;
+    border:1px solid #1e40af;
+}
+
+.btn-mini {
+    width:auto;
+    padding:3px 8px;
+    font-size:10px;
+    margin:0;
+    background:#172554;
+    color:#fbbf24;
+    border:1px solid #1e40af;
+}
+
+.image-preview-container {
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin-top:10px;
+    background:var(--surface-bg);
+    padding:8px;
+    border-radius:8px;
+    border:1px solid var(--border-blue);
+}
+
+.preview-box {
+    width:56px;
+    height:56px;
+    background:#050810;
+    border:2px dashed var(--royal-gold);
+    border-radius:8px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+    flex-shrink:0;
+}
+
+.preview-box img {
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    display:none;
+}
+
+.modal {
+    display:none;
+    position:fixed;
+    inset:0;
+    background:rgba(5,8,16,.88);
+    z-index:1000;
+}
+
+.modal-content {
+    background:var(--card-bg);
+    margin:15% auto;
+    padding:20px;
+    width:85%;
+    max-width:380px;
+    border-radius:14px;
+    border:2px solid var(--royal-gold);
+    text-align:center;
+    box-shadow:0 10px 30px rgba(0,0,0,.8);
+}
+
+#unlockOverlay {
+    position:fixed;
+    inset:0;
+    background:var(--bg-dark);
+    z-index:9999;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+}
+
+.flex-row {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:4px;
+}
+
+small { font-size:11px; color:#cbd5e1; }
+
+/* NATIVE TTS PANEL */
+.tts-panel {
+    position:sticky;
+    top:15px;
+    width:100%;
+    max-height:calc(100vh - 30px);
+    overflow-y:auto;
+    background:#111827;
+    border:1px solid var(--royal-gold);
+    border-radius:14px;
+    padding:14px;
+    box-shadow:0 6px 24px rgba(0,0,0,.7);
+}
+
+.tts-panel h3 { color:var(--bright-gold); }
+
+.tts-master {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    background:#0b1120;
+    padding:10px;
+    border-radius:8px;
+    margin-bottom:12px;
+    border:1px solid var(--border-blue);
+}
+
+.tts-master label,
+.tts-user-toggle {
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:12px;
+    font-weight:bold;
+}
+
+.tts-master input,
+.tts-user-toggle input {
+    width:auto;
+    margin:0;
+    accent-color:var(--royal-gold);
+}
+
+.tts-user-row {
+    background:#0b1120;
+    border:1px solid var(--border-blue);
+    border-radius:8px;
+    padding:9px;
+    margin-bottom:8px;
+}
+
+.tts-user-name {
+    color:var(--bright-gold);
+    font-size:12px;
+    font-weight:bold;
+    overflow-wrap:anywhere;
+}
+
+.tts-user-row select {
+    margin:8px 0 4px;
+    font-size:11px;
+}
+
+.tts-user-row button { margin-top:3px; }
+
+.tts-muted {
+    font-size:10px;
+    color:#94a3b8;
+    text-align:center;
+}
+
+.tts-range {
+    accent-color:var(--royal-gold);
+}
+
+@media(max-width:800px) {
+    .dashboard-layout {
+        grid-template-columns:minmax(0,480px);
+    }
+
+    .tts-panel {
+        position:static;
+        max-height:none;
+    }
+}
+
+@media(max-width:380px) {
+    .log-container { grid-template-columns:1fr; }
+}
+</style>
 </head>
+
 <body>
-    <div id="unlockOverlay">
-        <button onclick="startApp()" class="btn-gold" style="width: 240px; height: 65px; font-size: 18px; box-shadow: 0 0 25px rgba(245, 158, 11, 0.4);">CLICK TO START AUDIO</button>
+
+<div id="unlockOverlay">
+    <button onclick="startApp()" class="btn-gold"
+        style="width:240px;height:65px;font-size:18px;box-shadow:0 0 25px rgba(245,158,11,.4);">
+        CLICK TO START AUDIO
+    </button>
+</div>
+
+<div class="dashboard-layout">
+
+<div class="deck-container">
+
+    <!-- GITHUB SYNC -->
+    <div class="card" style="border:1px solid var(--royal-gold);">
+        <h3 style="color:var(--bright-gold);">GITHUB REPO SYNC</h3>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 8px;text-align:center;">
+            Instantly stage, commit, and push your entire local StreamFX Live folder.
+        </p>
+        <button id="gitSyncBtn" onclick="syncToGitHub()" class="btn-blue">
+            🚀 SYNC FOLDER TO GITHUB
+        </button>
+        <div id="gitStatus" style="margin-top:6px;font-size:12px;font-weight:bold;text-align:center;"></div>
     </div>
 
-    <div class="deck-container">
-
-        <!-- GITHUB SYNC CARD -->
-        <div class="card" style="border: 1px solid var(--royal-gold);">
-            <h3 style="color: var(--bright-gold);">GITHUB REPO SYNC</h3>
-            <p style="font-size: 12px; color: #94a3b8; margin: 0 0 8px 0; text-align: center;">Instantly stage, commit, and push your entire local StreamFX Live folder (bindings, images, lists) to GitHub.</p>
-            <button id="gitSyncBtn" onclick="syncToGitHub()" class="btn-blue">🚀 SYNC FOLDER TO GITHUB</button>
-            <div id="gitStatus" style="margin-top: 6px; font-size: 12px; font-weight: bold; text-align: center;"></div>
+    <!-- MAIN CONNECTION -->
+    <div class="card" style="border:1px solid var(--bright-red);">
+        <h2>StreamFX Live</h2>
+        <button onclick="document.getElementById('rankModal').style.display='block'" class="btn-gold">
+            VIEW RANK SYSTEM
+        </button>
+        <button onclick="window.open('/nuance/','_blank')" class="btn-blue">
+            OPEN NUANCE AI
+        </button>
+        <input id="tkUser" placeholder="Enter TikTok Username">
+        <div class="deck-grid">
+            <button id="btnConnect" class="btn-red">CONNECT TO TIKTOK</button>
+            <button id="btnDisconnect" class="btn-dark-blue">DISCONNECT</button>
         </div>
-
-        <!-- MAIN CONNECTION CARD -->
-        <div class="card" style="border: 1px solid var(--bright-red);">
-            <h2>StreamFX Live</h2>
-            <button onclick="document.getElementById('rankModal').style.display='block'" class="btn-gold">VIEW RANK SYSTEM</button>
-<button onclick="window.open('/nuance/', '_blank')" class="btn-blue">OPEN NUANCE AI</button> <!-- STREAMFX_NUANCE_ADDON_LINK -->
-            <input id="tkUser" placeholder="Enter TikTok Username">
-            <div class="deck-grid">
-                <button id="btnConnect" class="btn-red">CONNECT TO TIKTOK</button>
-                <button id="btnDisconnect" class="btn-dark-blue">DISCONNECT</button>
-            </div>
-            <div id="status" style="margin-top:8px; font-size: 12px; color: var(--bright-gold); font-weight: bold; text-align: center;">Status: Disconnected</div>
+        <div id="status" style="margin-top:8px;font-size:12px;color:var(--bright-gold);font-weight:bold;text-align:center;">
+            Status: Disconnected
         </div>
-
-        <div id="rankModal" class="modal">
-            <div class="modal-content">
-                <h2 style="color: var(--bright-gold);">Rank Progression</h2>
-                <p style="font-size: 13px; color: #e2e8f0;">⭐ Stars (1-5) | 🏆 Trophies (6-30) | 👑 Crowns (31-155) | 💎 Diamonds (300+)</p>
-                <button onclick="document.getElementById('rankModal').style.display='none'" class="btn-red">CLOSE</button>
-            </div>
-        </div>
-
-        <!-- LOGS CARD -->
-        <div class="card">
-            <h3 style="color: var(--bright-blue);">LIVE LOGS</h3>
-            <div class="log-container">
-                <div><small style="color: var(--bright-red); font-weight: bold;">EVENT LOG</small><div id="log" class="log-box"></div></div>
-                <div><small style="color: var(--bright-gold); font-weight: bold;">GIFT LOG</small><div id="giftLog" class="log-box"></div></div>
-            </div>
-        </div>
-
-        <!-- DEFAULT UNBOUND NEW JOIN & FOLLOW GREETING CARD -->
-        <div class="card" style="border: 1px solid var(--bright-blue);">
-            <h3 style="color: var(--bright-blue);">DEFAULT UNBOUND NEW JOIN & FOLLOW GREETING</h3>
-            
-            <div class="flex-row">
-                <small style="margin:0;">Default User Join Sound (.mp3, .m4a)</small>
-                <button onclick="refreshSounds()" class="btn-mini">🔄 Refresh Sounds</button>
-            </div>
-            <select id="defaultSoundFile"><option value="">Select join sound...</option></select>
-            <div class="controls">
-                <button onclick="previewAudioElement('defaultSoundFile')" class="btn-dark-blue">▶️ PLAY JOIN SOUND</button>
-                <button onclick="stopPreview()" class="btn-dark-blue">⏹️ STOP</button>
-            </div>
-
-            <div class="flex-row" style="margin-top: 12px;">
-                <small style="margin:0;">Default New Follower Audio (.mp3, .m4a)</small>
-            </div>
-            <select id="defaultFollowSoundFile"><option value="">Select follow sound...</option></select>
-            <div class="controls">
-                <button onclick="previewAudioElement('defaultFollowSoundFile')" class="btn-dark-blue">▶️ PLAY FOLLOW SOUND</button>
-                <button onclick="stopPreview()" class="btn-dark-blue">⏹️ STOP</button>
-            </div>
-
-            <div class="image-preview-container">
-                <div style="flex-grow: 1; overflow: hidden;">
-                    <div class="flex-row">
-                        <small style="margin:0;">Greeting Overlay Image (or user avatar fallback)</small>
-                        <button onclick="refreshOverlayImages()" class="btn-mini">🔄 Refresh Repo</button>
-                    </div>
-                    <select id="defaultImageSelect" onchange="selectAsset('defaultImageSelect', 'defaultImageUrl', 'defaultPreviewImg')">
-                        <option value="USE_AVATAR">⭐ [USE USER'S TIKTOK AVATAR]</option>
-                        <option value="">Select repo image...</option>
-                    </select>
-                    <input id="defaultImageUrl" type="hidden">
-                </div>
-                <div>
-                    <small>Preview</small>
-                    <div class="preview-box">
-                        <img id="defaultPreviewImg" alt="Preview">
-                    </div>
-                </div>
-            </div>
-
-            <button onclick="saveDefaultSettings()" class="btn-blue" style="margin-top: 12px;">SAVE DEFAULT JOIN & FOLLOW SETTINGS</button>
-            <div class="deck-grid">
-                <button onclick="testAlert('default')" class="btn-gold">🧪 TEST DEFAULT JOIN</button>
-                <button onclick="testAlert('follow')" class="btn-gold">🧪 TEST DEFAULT FOLLOW</button>
-            </div>
-        </div>
-
-        <!-- BIND USER CARD -->
-        <div class="card" style="border: 1px solid var(--crimson-red);">
-            <h3 style="color: var(--bright-red);">BIND USER TO SOUND & IMAGE</h3>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                <div>
-                    <small>Bound Users</small>
-                    <select id="userName" onchange="loadBoundUserSettings()"><option value="">Bound Users...</option></select>
-                    <div class="controls" style="margin-top: 4px;">
-                        <button onclick="testBoundUserAlert()" class="btn-gold" style="font-size: 10px; padding: 6px;">🧪 TEST</button>
-                        <button onclick="removeBinding()" class="btn-red" style="font-size: 10px; padding: 6px;">UNBIND</button>
-                    </div>
-                    <div style="margin-top: 6px;"><small>Search Unbound Joins</small></div>
-                    <!-- Searchable Input with Datalist -->
-                    <input list="unboundUserList" id="unboundUserSearch" placeholder="Type or select user...">
-                    <datalist id="unboundUserList">
-                        <option value="">Waiting for joins...</option>
-                    </datalist>
-                </div>
-                <div>
-                    <div class="flex-row">
-                        <small style="margin:0;">Sound Assignment</small>
-                        <button onclick="refreshSounds()" class="btn-mini">🔄 Refresh</button>
-                    </div>
-                    <select id="userFile"><option value="">Select sound...</option></select>
-                    <div class="controls">
-                        <button onclick="previewAudioElement('userFile')" class="btn-dark-blue">▶️ PLAY</button>
-                        <button onclick="stopPreview()" class="btn-dark-blue">⏹️ STOP</button>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="image-preview-container">
-                <div style="flex-grow: 1; overflow: hidden;">
-                    <div class="flex-row">
-                        <small style="margin:0;">Overlay & Gift Images</small>
-                        <button onclick="refreshOverlayImages()" class="btn-mini">🔄 Refresh Repo</button>
-                    </div>
-                    <select id="userImageSelect" onchange="selectAsset('userImageSelect', 'userImageUrl', 'userPreviewImg')">
-                        <option value="USE_AVATAR">⭐ [USE USER'S TIKTOK AVATAR]</option>
-                        <option value="">Select repo image...</option>
-                    </select>
-                    <input id="userImageUrl" type="hidden">
-                </div>
-                <div>
-                    <small>Preview</small>
-                    <div class="preview-box">
-                        <img id="userPreviewImg" alt="Preview">
-                    </div>
-                </div>
-            </div>
-
-            <button onclick="saveBinding('user')" class="btn-blue" style="margin-top: 10px;">SAVE USER BINDING</button>
-            <button onclick="testAlert('user')" class="btn-gold">🧪 TEST USER ALERT</button>
-        </div>
-
-        <!-- BIND GIFT CARD -->
-        <div class="card" style="border: 1px solid var(--royal-gold);">
-            <h3 style="color: var(--bright-gold);">BIND GIFT TO SOUND & IMAGE</h3>
-            <select id="giftDropdown"><option value="">Select a gift...</option></select>
-            
-            <div class="flex-row" style="margin-top: 8px;">
-                <small style="margin:0;">Gift Sound Assignment (.mp3, .m4a)</small>
-                <button onclick="refreshGiftSounds()" class="btn-mini">🔄 Refresh Gift Sounds</button>
-            </div>
-            <select id="giftFile"><option value="">Select sound...</option></select>
-            <div class="controls">
-                <button onclick="previewAudioElement('giftFile')" class="btn-dark-blue">▶️ PLAY</button>
-                <button onclick="stopPreview()" class="btn-dark-blue">⏹️ STOP</button>
-            </div>
-
-            <div class="image-preview-container">
-                <div style="flex-grow: 1; overflow: hidden;">
-                    <div class="flex-row">
-                        <small style="margin:0;">Overlay & Gift Images</small>
-                        <button onclick="refreshOverlayImages()" class="btn-mini">🔄 Refresh Repo</button>
-                    </div>
-                    <select id="giftImageSelect" onchange="selectAsset('giftImageSelect', 'giftImageUrl', 'giftPreviewImg')">
-                        <option value="USE_AVATAR">⭐ [USE USER'S TIKTOK AVATAR]</option>
-                        <option value="">Select repo image...</option>
-                    </select>
-                    <input id="giftImageUrl" type="hidden">
-                </div>
-                <div>
-                    <small>Preview</small>
-                    <div class="preview-box">
-                        <img id="giftPreviewImg" alt="Preview">
-                    </div>
-                </div>
-            </div>
-
-            <button onclick="saveBinding('gift')" class="btn-blue" style="margin-top: 10px;">SAVE GIFT BINDING TO DATABASE</button>
-            <button onclick="testAlert('gift')" class="btn-gold">🧪 TEST GIFT ALERT</button>
-        </div>
-
     </div>
 
-    <script src="/socket.io/socket.io.js"></script>
-    <script>
-        const socket = io();
-        let bindings = {}; let giftBindings = {}; let userImages = {}; let giftImages = {}; let defaultSettings = {}; let currentAudio = null;
-        function startApp() { document.getElementById('unlockOverlay').style.display = 'none'; }
+    <!-- RANK MODAL -->
+    <div id="rankModal" class="modal">
+        <div class="modal-content">
+            <h2 style="color:var(--bright-gold);">Rank Progression</h2>
+            <p style="font-size:13px;color:#e2e8f0;">
+                ⭐ Stars (1-5) | 🏆 Trophies (6-30) | 👑 Crowns (31-155) | 💎 Diamonds (300+)
+            </p>
+            <button onclick="document.getElementById('rankModal').style.display='none'" class="btn-red">
+                CLOSE
+            </button>
+        </div>
+    </div>
 
-        async function syncToGitHub() {
-            const btn = document.getElementById('gitSyncBtn');
-            const status = document.getElementById('gitStatus');
-            btn.disabled = true;
-            btn.textContent = 'SYNCING TO GITHUB...';
-            status.style.color = '#fbbf24';
-            status.textContent = 'Staging, committing, and pushing...';
+    <!-- LIVE LOGS -->
+    <div class="card">
+        <h3 style="color:var(--bright-blue);">LIVE LOGS</h3>
+        <div class="log-container">
+            <div>
+                <small style="color:var(--bright-red);font-weight:bold;">EVENT LOG</small>
+                <div id="log" class="log-box"></div>
+            </div>
+            <div>
+                <small style="color:var(--bright-gold);font-weight:bold;">GIFT LOG</small>
+                <div id="giftLog" class="log-box"></div>
+            </div>
+        </div>
+    </div>
 
-            try {
-                const res = await fetch('/git-sync', { method: 'POST' });
-                const data = await res.json();
-                status.style.color = data.success ? '#60a5fa' : '#ef4444';
-                status.textContent = data.message;
-            } catch (e) {
-                status.style.color = '#ef4444';
-                status.textContent = 'Sync failed: Server connection error.';
-            } finally {
-                btn.disabled = false;
-                btn.textContent = '🚀 SYNC FOLDER TO GITHUB';
-            }
+    <!-- DEFAULT JOIN AND FOLLOW -->
+    <div class="card" style="border:1px solid var(--bright-blue);">
+        <h3 style="color:var(--bright-blue);">DEFAULT UNBOUND NEW JOIN & FOLLOW GREETING</h3>
+
+        <div class="flex-row">
+            <small>Default User Join Sound (.mp3, .m4a)</small>
+            <button onclick="refreshSounds()" class="btn-mini">🔄 Refresh Sounds</button>
+        </div>
+        <select id="defaultSoundFile"><option value="">Select join sound...</option></select>
+        <div class="controls">
+            <button onclick="previewAudioElement('defaultSoundFile')" class="btn-dark-blue">▶️ PLAY JOIN SOUND</button>
+            <button onclick="stopPreview()" class="btn-dark-blue">⏹️ STOP</button>
+        </div>
+
+        <div class="flex-row" style="margin-top:12px;">
+            <small>Default New Follower Audio (.mp3, .m4a)</small>
+        </div>
+        <select id="defaultFollowSoundFile"><option value="">Select follow sound...</option></select>
+        <div class="controls">
+            <button onclick="previewAudioElement('defaultFollowSoundFile')" class="btn-dark-blue">▶️ PLAY FOLLOW SOUND</button>
+            <button onclick="stopPreview()" class="btn-dark-blue">⏹️ STOP</button>
+        </div>
+
+        <div class="image-preview-container">
+            <div style="flex-grow:1;overflow:hidden;">
+                <div class="flex-row">
+                    <small>Greeting Overlay Image (or user avatar fallback)</small>
+                    <button onclick="refreshOverlayImages()" class="btn-mini">🔄 Refresh Repo</button>
+                </div>
+                <select id="defaultImageSelect"
+                    onchange="selectAsset('defaultImageSelect','defaultImageUrl','defaultPreviewImg')">
+                    <option value="USE_AVATAR">⭐ [USE USER'S TIKTOK AVATAR]</option>
+                    <option value="">Select repo image...</option>
+                </select>
+                <input id="defaultImageUrl" type="hidden">
+            </div>
+            <div>
+                <small>Preview</small>
+                <div class="preview-box"><img id="defaultPreviewImg" alt="Preview"></div>
+            </div>
+        </div>
+
+        <button onclick="saveDefaultSettings()" class="btn-blue" style="margin-top:12px;">
+            SAVE DEFAULT JOIN & FOLLOW SETTINGS
+        </button>
+        <div class="deck-grid">
+            <button onclick="testAlert('default')" class="btn-gold">🧪 TEST DEFAULT JOIN</button>
+            <button onclick="testAlert('follow')" class="btn-gold">🧪 TEST DEFAULT FOLLOW</button>
+        </div>
+    </div>
+
+    <!-- BIND USER -->
+    <div class="card" style="border:1px solid var(--crimson-red);">
+        <h3 style="color:var(--bright-red);">BIND USER TO SOUND & IMAGE</h3>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div>
+                <small>Bound Users</small>
+                <select id="userName" onchange="loadBoundUserSettings()">
+                    <option value="">Bound Users...</option>
+                </select>
+                <div class="controls" style="margin-top:4px;">
+                    <button onclick="testBoundUserAlert()" class="btn-gold" style="font-size:10px;padding:6px;">🧪 TEST</button>
+                    <button onclick="removeBinding()" class="btn-red" style="font-size:10px;padding:6px;">UNBIND</button>
+                </div>
+                <div style="margin-top:6px;"><small>Search Unbound Joins</small></div>
+                <input list="unboundUserList" id="unboundUserSearch" placeholder="Type or select user...">
+                <datalist id="unboundUserList">
+                    <option value="">Waiting for joins...</option>
+                </datalist>
+            </div>
+
+            <div>
+                <div class="flex-row">
+                    <small>Sound Assignment</small>
+                    <button onclick="refreshSounds()" class="btn-mini">🔄 Refresh</button>
+                </div>
+                <select id="userFile"><option value="">Select sound...</option></select>
+                <div class="controls">
+                    <button onclick="previewAudioElement('userFile')" class="btn-dark-blue">▶️ PLAY</button>
+                    <button onclick="stopPreview()" class="btn-dark-blue">⏹️ STOP</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="image-preview-container">
+            <div style="flex-grow:1;overflow:hidden;">
+                <div class="flex-row">
+                    <small>Overlay & Gift Images</small>
+                    <button onclick="refreshOverlayImages()" class="btn-mini">🔄 Refresh Repo</button>
+                </div>
+                <select id="userImageSelect"
+                    onchange="selectAsset('userImageSelect','userImageUrl','userPreviewImg')">
+                    <option value="USE_AVATAR">⭐ [USE USER'S TIKTOK AVATAR]</option>
+                    <option value="">Select repo image...</option>
+                </select>
+                <input id="userImageUrl" type="hidden">
+            </div>
+            <div>
+                <small>Preview</small>
+                <div class="preview-box"><img id="userPreviewImg" alt="Preview"></div>
+            </div>
+        </div>
+
+        <button onclick="saveBinding('user')" class="btn-blue" style="margin-top:10px;">SAVE USER BINDING</button>
+        <button onclick="testAlert('user')" class="btn-gold">🧪 TEST USER ALERT</button>
+    </div>
+
+    <!-- BIND GIFT -->
+    <div class="card" style="border:1px solid var(--royal-gold);">
+        <h3 style="color:var(--bright-gold);">BIND GIFT TO SOUND & IMAGE</h3>
+        <select id="giftDropdown"><option value="">Select a gift...</option></select>
+
+        <div class="flex-row" style="margin-top:8px;">
+            <small>Gift Sound Assignment (.mp3, .m4a)</small>
+            <button onclick="refreshGiftSounds()" class="btn-mini">🔄 Refresh Gift Sounds</button>
+        </div>
+        <select id="giftFile"><option value="">Select sound...</option></select>
+        <div class="controls">
+            <button onclick="previewAudioElement('giftFile')" class="btn-dark-blue">▶️ PLAY</button>
+            <button onclick="stopPreview()" class="btn-dark-blue">⏹️ STOP</button>
+        </div>
+
+        <div class="image-preview-container">
+            <div style="flex-grow:1;overflow:hidden;">
+                <div class="flex-row">
+                    <small>Overlay & Gift Images</small>
+                    <button onclick="refreshOverlayImages()" class="btn-mini">🔄 Refresh Repo</button>
+                </div>
+                <select id="giftImageSelect"
+                    onchange="selectAsset('giftImageSelect','giftImageUrl','giftPreviewImg')">
+                    <option value="USE_AVATAR">⭐ [USE USER'S TIKTOK AVATAR]</option>
+                    <option value="">Select repo image...</option>
+                </select>
+                <input id="giftImageUrl" type="hidden">
+            </div>
+            <div>
+                <small>Preview</small>
+                <div class="preview-box"><img id="giftPreviewImg" alt="Preview"></div>
+            </div>
+        </div>
+
+        <button onclick="saveBinding('gift')" class="btn-blue" style="margin-top:10px;">SAVE GIFT BINDING TO DATABASE</button>
+        <button onclick="testAlert('gift')" class="btn-gold">🧪 TEST GIFT ALERT</button>
+    </div>
+
+</div>
+
+<!-- NATIVE TTS SIDE PANEL -->
+<aside class="tts-panel">
+    <h3>🔊 CHAT VOICE SYSTEM</h3>
+
+    <div class="tts-master">
+        <label for="ttsMasterToggle">MASTER TTS</label>
+        <input type="checkbox" id="ttsMasterToggle">
+    </div>
+
+    <small>Default voice for other viewers</small>
+    <select id="ttsDefaultVoice">
+        <option value="">Loading voices...</option>
+    </select>
+
+    <div class="flex-row" style="margin:12px 0 8px;">
+        <strong style="font-size:12px;color:#60a5fa;">BOUND USERS</strong>
+        <button class="btn-mini" onclick="refreshTTSUsers()">↻ REFRESH</button>
+    </div>
+
+    <div id="ttsUserList">
+        <div class="tts-muted">Loading bound users...</div>
+    </div>
+
+    <div style="border-top:1px solid #1e3a8a;margin-top:12px;padding-top:10px;">
+        <small>Speech speed</small>
+        <input class="tts-range" type="range" id="ttsRate" min="0.5" max="2" step="0.1" value="1">
+
+        <small>Pitch</small>
+        <input class="tts-range" type="range" id="ttsPitch" min="0" max="2" step="0.1" value="1">
+
+        <small>Volume</small>
+        <input class="tts-range" type="range" id="ttsVolume" min="0" max="1" step="0.1" value="1">
+
+        <button class="btn-blue" onclick="saveTTSSettings()">SAVE VOICE SETTINGS</button>
+        <button class="btn-gold" onclick="testDefaultTTS()">🧪 TEST DEFAULT VOICE</button>
+        <div class="tts-muted" id="ttsSaveStatus">Settings are stored by StreamFX.</div>
+    </div>
+</aside>
+
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+
+let bindings = {};
+let giftBindings = {};
+let userImages = {};
+let giftImages = {};
+let defaultSettings = {};
+let currentAudio = null;
+
+function startApp() {
+    document.getElementById('unlockOverlay').style.display = 'none';
+}
+
+async function syncToGitHub() {
+    const btn = document.getElementById('gitSyncBtn');
+    const status = document.getElementById('gitStatus');
+
+    btn.disabled = true;
+    btn.textContent = 'SYNCING TO GITHUB...';
+    status.style.color = '#fbbf24';
+    status.textContent = 'Staging, committing, and pushing...';
+
+    try {
+        const res = await fetch('/git-sync', { method:'POST' });
+        const data = await res.json();
+        status.style.color = data.success ? '#60a5fa' : '#ef4444';
+        status.textContent = data.message;
+    } catch (e) {
+        status.style.color = '#ef4444';
+        status.textContent = 'Sync failed: Server connection error.';
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '🚀 SYNC FOLDER TO GITHUB';
+    }
+}
+
+function previewAudioElement(selectId) {
+    stopPreview();
+    const url = document.getElementById(selectId).value;
+    if (!url || url === 'USE_AVATAR') return;
+
+    currentAudio = new Audio(url);
+    currentAudio.play().catch(e => console.error("Preview blocked:", e));
+}
+
+function stopPreview() {
+    if (currentAudio) {
+        currentAudio.pause();
+        currentAudio.currentTime = 0;
+        currentAudio = null;
+    }
+}
+
+function selectAsset(selectId, inputId, imgId) {
+    const rawUrl = document.getElementById(selectId).value;
+    const inputElement = document.getElementById(inputId);
+    const imgElement = document.getElementById(imgId);
+
+    if (rawUrl === 'USE_AVATAR') {
+        inputElement.value = 'USE_AVATAR';
+        imgElement.src = '';
+        imgElement.style.display = 'none';
+    } else if (rawUrl) {
+        inputElement.value = rawUrl;
+        imgElement.src = rawUrl;
+        imgElement.style.display = 'block';
+    } else {
+        inputElement.value = '';
+        imgElement.src = '';
+        imgElement.style.display = 'none';
+    }
+}
+
+function loadBoundUserSettings() {
+    const user = document.getElementById('userName').value;
+    if (!user) return;
+
+    document.getElementById('userFile').value = bindings[user] || '';
+
+    const imageVal = userImages[user] || '';
+
+    if (imageVal) {
+        document.getElementById('userImageSelect').value = imageVal;
+        document.getElementById('userImageUrl').value = imageVal;
+
+        if (imageVal === 'USE_AVATAR') {
+            document.getElementById('userPreviewImg').src = '';
+            document.getElementById('userPreviewImg').style.display = 'none';
+        } else {
+            document.getElementById('userPreviewImg').src = imageVal;
+            document.getElementById('userPreviewImg').style.display = 'block';
         }
+    } else {
+        document.getElementById('userImageSelect').value = '';
+        document.getElementById('userImageUrl').value = '';
+        document.getElementById('userPreviewImg').src = '';
+        document.getElementById('userPreviewImg').style.display = 'none';
+    }
+}
 
-        function previewAudioElement(selectId) {
-            stopPreview();
-            const url = document.getElementById(selectId).value;
-            if(!url || url === 'USE_AVATAR') return;
-            currentAudio = new Audio(url);
-            currentAudio.play().catch(e => console.error("Preview blocked:", e));
-        }
+function testBoundUserAlert() {
+    const user = document.getElementById('userName').value;
+    if (!user) return alert("Please select a bound user first.");
 
-        function stopPreview() { 
-            if (currentAudio) { 
-                currentAudio.pause(); 
-                currentAudio.currentTime = 0; 
-                currentAudio = null; 
-            } 
-        }
+    const soundFile = bindings[user] || '';
+    const imageUrl = userImages[user] === 'USE_AVATAR' ? '' : (userImages[user] || '');
 
-        function selectAsset(selectId, inputId, imgId) {
-            const rawUrl = document.getElementById(selectId).value;
-            const inputElement = document.getElementById(inputId);
-            const imgElement = document.getElementById(imgId);
+    socket.emit('trigger_alert', {
+        username:user,
+        text:'Joined the stream! (Bound Test)',
+        imageUrl,
+        soundUrl:soundFile
+            ? (soundFile.startsWith('http') || soundFile.startsWith('./')
+                ? soundFile : `./sounds/${soundFile}`)
+            : null
+    });
+}
 
-            if (rawUrl === 'USE_AVATAR') {
-                inputElement.value = 'USE_AVATAR';
-                imgElement.src = '';
-                imgElement.style.display = 'none';
-            } else if (rawUrl) {
-                inputElement.value = rawUrl;
-                imgElement.src = rawUrl;
-                imgElement.style.display = 'block';
-            } else {
-                inputElement.value = '';
-                imgElement.src = '';
-                imgElement.style.display = 'none';
-            }
-        }
+async function refreshOverlayImages() {
+    try {
+        const res = await fetch('/get-overlay-images');
+        const images = await res.json();
 
-        // Automatically load saved binding details into controls when a bound user is selected
-        function loadBoundUserSettings() {
-            const user = document.getElementById('userName').value;
-            if (!user) return;
+        const options =
+            `<option value="USE_AVATAR">⭐ [USE USER'S TIKTOK AVATAR]</option>` +
+            `<option value="">Select repo image...</option>` +
+            images.map(img =>
+                `<option value="${escapeHTML(img.url)}">${escapeHTML(img.label)}</option>`
+            ).join('');
 
-            // Load sound binding if exists
-            const soundVal = bindings[user] || '';
-            document.getElementById('userFile').value = soundVal;
+        document.getElementById('userImageSelect').innerHTML = options;
+        document.getElementById('giftImageSelect').innerHTML = options;
+        document.getElementById('defaultImageSelect').innerHTML = options;
+    } catch (e) {
+        console.error("Failed to refresh repo images:", e);
+    }
+}
 
-            // Load image binding if exists
-            const imageVal = userImages[user] || '';
-            if (imageVal) {
-                document.getElementById('userImageSelect').value = imageVal;
-                document.getElementById('userImageUrl').value = imageVal;
-                if (imageVal === 'USE_AVATAR') {
-                    document.getElementById('userPreviewImg').src = '';
-                    document.getElementById('userPreviewImg').style.display = 'none';
-                } else {
-                    document.getElementById('userPreviewImg').src = imageVal;
-                    document.getElementById('userPreviewImg').style.display = 'block';
-                }
-            } else {
-                document.getElementById('userImageSelect').value = '';
-                document.getElementById('userImageUrl').value = '';
-                document.getElementById('userPreviewImg').src = '';
-                document.getElementById('userPreviewImg').style.display = 'none';
-            }
-        }
+async function refreshSounds() {
+    try {
+        const res = await fetch('/get-sounds');
+        const sounds = await res.json();
 
-        // Test the selected bound user directly without re-applying
-        function testBoundUserAlert() {
-            const user = document.getElementById('userName').value;
-            if (!user) return alert("Please select a bound user from the 'Bound Users' dropdown first.");
+        const options =
+            `<option value="">Select sound...</option>` +
+            sounds.map(s =>
+                `<option value="${escapeHTML(s.url)}">${escapeHTML(s.label)}</option>`
+            ).join('');
 
-            const soundFile = bindings[user] || '';
-            const imageUrl = userImages[user] === 'USE_AVATAR' 
-                ? 'https://p19-sign.tiktokcdn-us.com/tos-useast-avt-0068/7313000000000000000~c5_100x100.jpeg?x-expires=1700000000' 
-                : (userImages[user] || '');
+        document.getElementById('userFile').innerHTML = options;
+        document.getElementById('defaultSoundFile').innerHTML = options;
+        document.getElementById('defaultFollowSoundFile').innerHTML = options;
+    } catch (e) {
+        console.error("Failed to refresh sounds:", e);
+    }
+}
 
-            socket.emit('trigger_alert', {
-                username: user,
-                text: `Joined the stream! (Bound Test)`,
-                imageUrl: imageUrl,
-                soundUrl: soundFile ? (soundFile.startsWith('http') || soundFile.startsWith('./') ? soundFile : `./sounds/${soundFile}`) : null
-            });
-        }
+async function refreshGiftSounds() {
+    try {
+        const res = await fetch('/get-gift-sounds');
+        const sounds = await res.json();
 
-        async function refreshOverlayImages() {
-            try {
-                const res = await fetch('/get-overlay-images');
-                const images = await res.json();
-                const options = `<option value="USE_AVATAR">⭐ [USE USER'S TIKTOK AVATAR]</option>` + 
-                    `<option value="">Select repo image...</option>` + 
-                    images.map(img => `<option value="${img.url}">${img.label}</option>`).join('');
-                
-                document.getElementById('userImageSelect').innerHTML = options;
-                document.getElementById('giftImageSelect').innerHTML = options;
-                document.getElementById('defaultImageSelect').innerHTML = options;
-            } catch (e) {
-                console.error("Failed to refresh repo images:", e);
-            }
-        }
+        document.getElementById('giftFile').innerHTML =
+            `<option value="">Select sound...</option>` +
+            sounds.map(s =>
+                `<option value="${escapeHTML(s.url)}">${escapeHTML(s.label)}</option>`
+            ).join('');
+    } catch (e) {
+        console.error("Failed to refresh gift sounds:", e);
+    }
+}
 
-        async function refreshSounds() {
-            try {
-                const res = await fetch('/get-sounds');
-                const sounds = await res.json();
-                const options = `<option value="">Select sound...</option>` + 
-                    sounds.map(s => `<option value="${s.url}">${s.label}</option>`).join('');
-                
-                document.getElementById('userFile').innerHTML = options;
-                document.getElementById('defaultSoundFile').innerHTML = options;
-                document.getElementById('defaultFollowSoundFile').innerHTML = options;
-            } catch (e) {
-                console.error("Failed to refresh sounds:", e);
-            }
-        }
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, char => ({
+        '&':'&amp;',
+        '<':'&lt;',
+        '>':'&gt;',
+        '"':'&quot;',
+        "'":'&#39;'
+    })[char]);
+}
 
-        async function refreshGiftSounds() {
-            try {
-                const res = await fetch('/get-gift-sounds');
-                const sounds = await res.json();
-                const options = `<option value="">Select sound...</option>` + 
-                    sounds.map(s => `<option value="${s.url}">${s.label}</option>`).join('');
-                
-                document.getElementById('giftFile').innerHTML = options;
-            } catch (e) {
-                console.error("Failed to refresh gift sounds:", e);
-            }
-        }
+function appendToLog(id, message) {
+    const logBox = document.getElementById(id);
+    const line = document.createElement('div');
+    line.textContent = message;
+    logBox.appendChild(line);
+    logBox.scrollTop = logBox.scrollHeight;
+}
 
-        function appendToLog(id, m) {
-            const logBox = document.getElementById(id);
-            logBox.innerHTML += `<div>${m}</div>`;
-            logBox.scrollTop = logBox.scrollHeight;
-        }
+function removeBinding() {
+    const user = document.getElementById('userName').value;
+    if (!user) return alert("Please select a bound user.");
 
-        function removeBinding() {
-            const user = document.getElementById('userName').value;
-            if (!user) return alert("Please select a bound user.");
-            delete bindings[user];
-            delete userImages[user];
-            socket.emit('SYNC_USER_BINDINGS', bindings);
-            socket.emit('SYNC_USER_IMAGES', userImages);
-            initDashboard();
-        }
+    delete bindings[user];
+    delete userImages[user];
 
-        function saveDefaultSettings() {
-            const defaultSound = document.getElementById('defaultSoundFile').value;
-            const defaultFollowSound = document.getElementById('defaultFollowSoundFile').value;
-            const defaultImageUrl = document.getElementById('defaultImageUrl').value.trim();
+    socket.emit('SYNC_USER_BINDINGS', bindings);
+    socket.emit('SYNC_USER_IMAGES', userImages);
+    initDashboard();
+}
 
-            defaultSettings = { defaultSound, defaultFollowSound, defaultImageUrl };
-            socket.emit('SYNC_DEFAULT_SETTINGS', defaultSettings);
-            alert("Default Join & Follow Settings Saved!");
-        }
+function saveDefaultSettings() {
+    const defaultSound = document.getElementById('defaultSoundFile').value;
+    const defaultFollowSound = document.getElementById('defaultFollowSoundFile').value;
+    const defaultImageUrl = document.getElementById('defaultImageUrl').value.trim();
 
-        function saveBinding(type) {
-            if (type === 'user') {
-                const user = (document.getElementById('unboundUserSearch').value || document.getElementById('userName').value).toLowerCase().trim();
-                const file = document.getElementById('userFile').value;
-                const imageUrl = document.getElementById('userImageUrl').value.trim();
-                
-                if(!user) return alert("Select or type a user");
-                if(file) bindings[user] = file;
-                if(imageUrl) userImages[user] = imageUrl;
+    defaultSettings = { defaultSound, defaultFollowSound, defaultImageUrl };
+    socket.emit('SYNC_DEFAULT_SETTINGS', defaultSettings);
+    alert("Default Join & Follow Settings Saved!");
+}
 
-                socket.emit('SYNC_USER_BINDINGS', bindings);
-                socket.emit('SYNC_USER_IMAGES', userImages);
-            } else {
-                const gift = document.getElementById('giftDropdown').value.trim();
-                const file = document.getElementById('giftFile').value;
-                const imageUrl = document.getElementById('giftImageUrl').value.trim();
+function saveBinding(type) {
+    if (type === 'user') {
+        const user = (
+            document.getElementById('unboundUserSearch').value ||
+            document.getElementById('userName').value
+        ).toLowerCase().trim();
 
-                if(!gift) return alert("Select gift");
-                if(file) giftBindings[gift] = file;
-                if(imageUrl) giftImages[gift] = imageUrl;
+        const file = document.getElementById('userFile').value;
+        const imageUrl = document.getElementById('userImageUrl').value.trim();
 
-                socket.emit('SYNC_GIFT_BINDINGS', giftBindings);
-                socket.emit('SYNC_GIFT_IMAGES', giftImages);
-            }
-            alert("Binding saved!");
-            initDashboard();
-        }
+        if (!user) return alert("Select or type a user.");
 
-        function testAlert(type) {
-            if (type === 'default') {
-                const soundUrl = document.getElementById('defaultSoundFile').value;
-                const imageUrl = document.getElementById('defaultImageUrl').value.trim() === 'USE_AVATAR' ? 'https://p19-sign.tiktokcdn-us.com/tos-useast-avt-0068/7313000000000000000~c5_100x100.jpeg?x-expires=1700000000' : document.getElementById('defaultImageUrl').value.trim();
+        if (file) bindings[user] = file;
+        if (imageUrl) userImages[user] = imageUrl;
 
-                socket.emit('trigger_alert', {
-                    username: "NewViewer",
-                    text: `Joined the stream! (Default Greeting)`,
-                    imageUrl: imageUrl,
-                    soundUrl: soundUrl || null
-                });
-            } else if (type === 'follow') {
-                const soundUrl = document.getElementById('defaultFollowSoundFile').value;
-                const imageUrl = document.getElementById('defaultImageUrl').value.trim() === 'USE_AVATAR' ? 'https://p19-sign.tiktokcdn-us.com/tos-useast-avt-0068/7313000000000000000~c5_100x100.jpeg?x-expires=1700000000' : document.getElementById('defaultImageUrl').value.trim();
+        socket.emit('SYNC_USER_BINDINGS', bindings);
+        socket.emit('SYNC_USER_IMAGES', userImages);
 
-                socket.emit('trigger_alert', {
-                    username: "NewFollower",
-                    text: `Followed the stream!`,
-                    imageUrl: imageUrl,
-                    soundUrl: soundUrl || null
-                });
-            } else if (type === 'user') {
-                const user = document.getElementById('unboundUserSearch').value || document.getElementById('userName').value || "TestUser";
-                const soundUrl = document.getElementById('userFile').value;
-                const imageUrl = document.getElementById('userImageUrl').value.trim();
+    } else {
+        const gift = document.getElementById('giftDropdown').value.trim();
+        const file = document.getElementById('giftFile').value;
+        const imageUrl = document.getElementById('giftImageUrl').value.trim();
 
-                socket.emit('trigger_alert', {
-                    username: user,
-                    text: `Joined the stream! (Test)`,
-                    imageUrl: imageUrl,
-                    soundUrl: soundUrl || null
-                });
-            } else {
-                const gift = document.getElementById('giftDropdown').value.trim() || "Rose";
-                const soundUrl = document.getElementById('giftFile').value;
-                const imageUrl = document.getElementById('giftImageUrl').value.trim();
+        if (!gift) return alert("Select a gift.");
 
-                socket.emit('trigger_alert', {
-                    username: "TestViewer",
-                    text: `Sent ${gift}! (Test)`,
-                    imageUrl: imageUrl,
-                    soundUrl: soundUrl || null
-                });
-            }
-        }
+        if (file) giftBindings[gift] = file;
+        if (imageUrl) giftImages[gift] = imageUrl;
 
-        async function initDashboard() {
-            try {
-                const [usersRes, userBindRes, giftNamesRes, giftBindRes, userImgRes, giftImgRes, defRes] = await Promise.all([
-                    fetch('/get-user-categories').then(r => r.json()),
-                    fetch('/get-user-bindings').then(r => r.json()),
-                    fetch('/get-gift-names').then(r => r.json()),
-                    fetch('/get-gift-bindings').then(r => r.json()),
-                    fetch('/get-user-images').then(r => r.json()),
-                    fetch('/get-gift-images').then(r => r.json()),
-                    fetch('/get-default-settings').then(r => r.json())
-                ]);
-                bindings = userBindRes; giftBindings = giftBindRes; userImages = userImgRes; giftImages = giftImgRes; defaultSettings = defRes;
-                
-                if (defaultSettings.defaultSound) {
-                    document.getElementById('defaultSoundFile').value = defaultSettings.defaultSound;
-                }
-                if (defaultSettings.defaultFollowSound) {
-                    document.getElementById('defaultFollowSoundFile').value = defaultSettings.defaultFollowSound;
-                }
-                if (defaultSettings.defaultImageUrl) {
-                    document.getElementById('defaultImageUrl').value = defaultSettings.defaultImageUrl;
-                    document.getElementById('defaultImageSelect').value = defaultSettings.defaultImageUrl;
-                    if (defaultSettings.defaultImageUrl !== 'USE_AVATAR') {
-                        document.getElementById('defaultPreviewImg').src = defaultSettings.defaultImageUrl;
-                        document.getElementById('defaultPreviewImg').style.display = 'block';
-                    }
-                }
+        socket.emit('SYNC_GIFT_BINDINGS', giftBindings);
+        socket.emit('SYNC_GIFT_IMAGES', giftImages);
+    }
 
-                let allBoundUsers = [...new Set([...Object.keys(bindings), ...Object.keys(userImages)])];
-                allBoundUsers.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'accent' }));
-                document.getElementById('userName').innerHTML = `<option value="">Bound Users...</option>` + allBoundUsers.map(u => `<option value="${u}">${u}</option>`).join('');
-                
-                let giftNames = giftNamesRes || [];
-                giftNames.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'accent' }));
-                document.getElementById('giftDropdown').innerHTML = `<option value="">Select a gift...</option>` + giftNames.map(g => {
-                    const sound = giftBindings[g] ? ` [Sound Set]` : "";
-                    const img = giftImages[g] ? ` [Img Set]` : "";
-                    return `<option value="${g}">${g}${sound}${img}</option>`;
-                }).join('');
-                
-                let unbound = (usersRes.joined || []).filter(u => !bindings[u] && !userImages[u]);
-                unbound.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'accent' }));
-                document.getElementById('unboundUserList').innerHTML = unbound.map(u => `<option value="${u}">`).join('');
-            } catch (e) { console.error("Init Error:", e); }
-        }
+    alert("Binding saved!");
+    initDashboard();
+}
 
-        socket.on('status_update', (msg) => { document.getElementById('status').innerText = 'Status: ' + msg; });
-        
-        // Debounce variables to prevent duplicate or overlapping audio playback
-        let lastPlayedSound = '';
-        let lastPlayTime = 0;
+function testAlert(type) {
+    if (type === 'default') {
+        const soundUrl = document.getElementById('defaultSoundFile').value;
+        const imageUrl = document.getElementById('defaultImageUrl').value.trim();
 
-        // Listen for live triggers and play audio on dashboard with duplicate guard
-        socket.on('trigger_alert', (data) => {
-            if (data.soundUrl) {
-                const now = Date.now();
-                if (data.soundUrl === lastPlayedSound && (now - lastPlayTime < 1000)) {
-                    return; // Ignore duplicate plays within 1 second
-                }
-                lastPlayedSound = data.soundUrl;
-                lastPlayTime = now;
-
-                stopPreview();
-                currentAudio = new Audio(data.soundUrl);
-                currentAudio.play().catch(e => console.log("Live alert audio play blocked or failed:", e));
-            }
+        socket.emit('trigger_alert', {
+            username:'NewViewer',
+            text:'Joined the stream! (Default Greeting)',
+            imageUrl:imageUrl === 'USE_AVATAR' ? '' : imageUrl,
+            soundUrl:soundUrl || null
         });
 
-        socket.on('member_join', (data) => { 
-            appendToLog('log', `Joined: @${data.username}`); 
-            initDashboard(); 
-        });
-        socket.on('follow', (data) => {
-            appendToLog('log', `Followed: @${data.username}`);
-        });
-        socket.on('gift', (data) => { 
-            appendToLog('giftLog', `${data.giftName} - @${data.username}`); 
-            initDashboard(); 
+    } else if (type === 'follow') {
+        const soundUrl = document.getElementById('defaultFollowSoundFile').value;
+        const imageUrl = document.getElementById('defaultImageUrl').value.trim();
+
+        socket.emit('trigger_alert', {
+            username:'NewFollower',
+            text:'Followed the stream!',
+            imageUrl:imageUrl === 'USE_AVATAR' ? '' : imageUrl,
+            soundUrl:soundUrl || null
         });
 
-        window.addEventListener('DOMContentLoaded', async () => {
-            await refreshSounds();
-            await refreshGiftSounds();
-            await refreshOverlayImages();
-            await initDashboard();
+    } else if (type === 'user') {
+        const user = document.getElementById('unboundUserSearch').value ||
+            document.getElementById('userName').value || 'TestUser';
+
+        socket.emit('trigger_alert', {
+            username:user,
+            text:'Joined the stream! (Test)',
+            imageUrl:document.getElementById('userImageUrl').value.trim(),
+            soundUrl:document.getElementById('userFile').value || null
         });
 
-        document.getElementById('btnConnect').onclick = () => {
-            const user = document.getElementById('tkUser').value;
-            if(!user) return alert("Enter TikTok Username!");
-            socket.emit('CONNECT_TIKTOK', user);
-        };
-        document.getElementById('btnDisconnect').onclick = () => socket.emit('DISCONNECT_TIKTOK');
-    </script>
+    } else {
+        const gift = document.getElementById('giftDropdown').value.trim() || 'Rose';
+
+        socket.emit('trigger_alert', {
+            username:'TestViewer',
+            text:`Sent ${gift}! (Test)`,
+            imageUrl:document.getElementById('giftImageUrl').value.trim(),
+            soundUrl:document.getElementById('giftFile').value || null
+        });
+    }
+}
+
+async function initDashboard() {
+    try {
+        const [
+            usersRes,
+            userBindRes,
+            giftNamesRes,
+            giftBindRes,
+            userImgRes,
+            giftImgRes,
+            defRes
+        ] = await Promise.all([
+            fetch('/get-user-categories').then(r => r.json()),
+            fetch('/get-user-bindings').then(r => r.json()),
+            fetch('/get-gift-names').then(r => r.json()),
+            fetch('/get-gift-bindings').then(r => r.json()),
+            fetch('/get-user-images').then(r => r.json()),
+            fetch('/get-gift-images').then(r => r.json()),
+            fetch('/get-default-settings').then(r => r.json())
+        ]);
+
+        bindings = userBindRes;
+        giftBindings = giftBindRes;
+        userImages = userImgRes;
+        giftImages = giftImgRes;
+        defaultSettings = defRes;
+
+        if (defaultSettings.defaultSound) {
+            document.getElementById('defaultSoundFile').value = defaultSettings.defaultSound;
+        }
+
+        if (defaultSettings.defaultFollowSound) {
+            document.getElementById('defaultFollowSoundFile').value =
+                defaultSettings.defaultFollowSound;
+        }
+
+        if (defaultSettings.defaultImageUrl) {
+            document.getElementById('defaultImageUrl').value =
+                defaultSettings.defaultImageUrl;
+            document.getElementById('defaultImageSelect').value =
+                defaultSettings.defaultImageUrl;
+
+            if (defaultSettings.defaultImageUrl !== 'USE_AVATAR') {
+                document.getElementById('defaultPreviewImg').src =
+                    defaultSettings.defaultImageUrl;
+                document.getElementById('defaultPreviewImg').style.display = 'block';
+            }
+        }
+
+        const allBoundUsers = [
+            ...new Set([...Object.keys(bindings), ...Object.keys(userImages)])
+        ];
+
+        allBoundUsers.sort((a,b) => a.localeCompare(b, undefined, {
+            sensitivity:'accent'
+        }));
+
+        document.getElementById('userName').innerHTML =
+            `<option value="">Bound Users...</option>` +
+            allBoundUsers.map(u =>
+                `<option value="${escapeHTML(u)}">${escapeHTML(u)}</option>`
+            ).join('');
+
+        const giftNames = giftNamesRes || [];
+
+        giftNames.sort((a,b) => a.localeCompare(b, undefined, {
+            sensitivity:'accent'
+        }));
+
+        document.getElementById('giftDropdown').innerHTML =
+            `<option value="">Select a gift...</option>` +
+            giftNames.map(g => {
+                const sound = giftBindings[g] ? ' [Sound Set]' : '';
+                const img = giftImages[g] ? ' [Img Set]' : '';
+                return `<option value="${escapeHTML(g)}">${escapeHTML(g + sound + img)}</option>`;
+            }).join('');
+
+        const unbound = (usersRes.joined || [])
+            .filter(u => !bindings[u] && !userImages[u]);
+
+        unbound.sort((a,b) => a.localeCompare(b, undefined, {
+            sensitivity:'accent'
+        }));
+
+        document.getElementById('unboundUserList').innerHTML =
+            unbound.map(u => `<option value="${escapeHTML(u)}"></option>`).join('');
+
+        renderTTSUsers();
+
+    } catch (e) {
+        console.error("Init Error:", e);
+    }
+}
+
+// Existing status and sound events
+socket.on('status_update', msg => {
+    document.getElementById('status').innerText = 'Status: ' + msg;
+});
+
+let lastPlayedSound = '';
+let lastPlayTime = 0;
+
+socket.on('trigger_alert', data => {
+    if (!data.soundUrl) return;
+
+    const now = Date.now();
+
+    if (data.soundUrl === lastPlayedSound && now - lastPlayTime < 1000) {
+        return;
+    }
+
+    lastPlayedSound = data.soundUrl;
+    lastPlayTime = now;
+
+    stopPreview();
+    currentAudio = new Audio(data.soundUrl);
+    currentAudio.play().catch(e =>
+        console.log("Live alert audio play blocked or failed:", e)
+    );
+});
+
+socket.on('member_join', data => {
+    appendToLog('log', `Joined: @${data.username}`);
+    initDashboard();
+});
+
+socket.on('follow', data => {
+    appendToLog('log', `Followed: @${data.username}`);
+});
+
+socket.on('gift', data => {
+    appendToLog('giftLog', `${data.giftName} - @${data.username}`);
+    initDashboard();
+});
+
+// NATIVE TTS DASHBOARD
+let ttsSettings = {
+    enabled:false,
+    defaultVoice:'',
+    rate:1,
+    pitch:1,
+    volume:1,
+    users:{}
+};
+
+let availableTTSVoices = [];
+
+function loadTTSVoices() {
+    if (!('speechSynthesis' in window)) {
+        document.getElementById('ttsSaveStatus').textContent =
+            'Speech synthesis is not supported by this browser.';
+        return;
+    }
+
+    availableTTSVoices = speechSynthesis.getVoices();
+
+    if (!availableTTSVoices.length) return;
+
+    const options = availableTTSVoices.map(voice =>
+        `<option value="${escapeHTML(voice.name)}">${escapeHTML(voice.name)} (${escapeHTML(voice.lang)})</option>`
+    ).join('');
+
+    const defaultSelect = document.getElementById('ttsDefaultVoice');
+    const previous = ttsSettings.defaultVoice;
+
+    defaultSelect.innerHTML =
+        `<option value="">Browser default voice</option>${options}`;
+
+    defaultSelect.value = previous;
+    renderTTSUsers();
+}
+
+if ('speechSynthesis' in window) {
+    speechSynthesis.onvoiceschanged = loadTTSVoices;
+    loadTTSVoices();
+}
+
+async function fetchTTSSettings() {
+    try {
+        const response = await fetch('/api/tts-settings');
+        if (!response.ok) throw new Error('Could not load TTS settings');
+
+        ttsSettings = await response.json();
+
+        document.getElementById('ttsMasterToggle').checked = ttsSettings.enabled;
+        document.getElementById('ttsRate').value = ttsSettings.rate;
+        document.getElementById('ttsPitch').value = ttsSettings.pitch;
+        document.getElementById('ttsVolume').value = ttsSettings.volume;
+
+        loadTTSVoices();
+        renderTTSUsers();
+
+    } catch (error) {
+        console.error('TTS settings:', error);
+        document.getElementById('ttsSaveStatus').textContent =
+            'Could not load TTS settings.';
+    }
+}
+
+function getTTSBoundUsers() {
+    return [...new Set([
+        ...Object.keys(bindings || {}),
+        ...Object.keys(userImages || {})
+    ])].sort((a,b) => a.localeCompare(b));
+}
+
+function renderTTSUsers() {
+    const container = document.getElementById('ttsUserList');
+    if (!container) return;
+
+    const users = getTTSBoundUsers();
+
+    if (!users.length) {
+        container.innerHTML =
+            '<div class="tts-muted">No bound users yet. Bind a user in StreamFX first.</div>';
+        return;
+    }
+
+    const voiceOptions = availableTTSVoices.map(voice =>
+        `<option value="${escapeHTML(voice.name)}">${escapeHTML(voice.name)} (${escapeHTML(voice.lang)})</option>`
+    ).join('');
+
+    container.innerHTML = users.map(user => {
+        const key = user.toLowerCase();
+
+        if (!ttsSettings.users[key]) {
+            ttsSettings.users[key] = { enabled:true, voice:'' };
+        }
+
+        const config = ttsSettings.users[key];
+
+        return `
+            <div class="tts-user-row" data-user="${escapeHTML(key)}">
+                <div class="tts-user-name">@${escapeHTML(user)}</div>
+
+                <label class="tts-user-toggle">
+                    <input type="checkbox"
+                        ${config.enabled ? 'checked' : ''}
+                        onchange="setTTSUserEnabled('${escapeHTML(key)}',this.checked)">
+                    Speak this user's comments
+                </label>
+
+                <select onchange="setTTSUserVoice('${escapeHTML(key)}',this.value)">
+                    <option value="">Use default voice</option>
+                    ${voiceOptions}
+                </select>
+
+                <button class="btn-dark-blue"
+                    onclick="testUserTTS('${escapeHTML(key)}')">
+                    TEST USER VOICE
+                </button>
+            </div>`;
+    }).join('');
+
+    users.forEach(user => {
+        const key = user.toLowerCase();
+        const row = container.querySelector(`[data-user="${CSS.escape(key)}"]`);
+        if (row) {
+            row.querySelector('select').value =
+                ttsSettings.users[key].voice || '';
+        }
+    });
+}
+
+function setTTSUserEnabled(user, enabled) {
+    if (!ttsSettings.users[user]) {
+        ttsSettings.users[user] = { enabled:true, voice:'' };
+    }
+
+    ttsSettings.users[user].enabled = enabled;
+    saveTTSSettings();
+}
+
+function setTTSUserVoice(user, voice) {
+    if (!ttsSettings.users[user]) {
+        ttsSettings.users[user] = { enabled:true, voice:'' };
+    }
+
+    ttsSettings.users[user].voice = voice;
+    saveTTSSettings();
+}
+
+async function saveTTSSettings() {
+    ttsSettings.enabled =
+        document.getElementById('ttsMasterToggle').checked;
+
+    ttsSettings.defaultVoice =
+        document.getElementById('ttsDefaultVoice').value;
+
+    ttsSettings.rate =
+        Number(document.getElementById('ttsRate').value);
+
+    ttsSettings.pitch =
+        Number(document.getElementById('ttsPitch').value);
+
+    ttsSettings.volume =
+        Number(document.getElementById('ttsVolume').value);
+
+    try {
+        const response = await fetch('/api/tts-settings', {
+            method:'POST',
+            headers:{ 'Content-Type':'application/json' },
+            body:JSON.stringify(ttsSettings)
+        });
+
+        if (!response.ok) throw new Error('Save failed');
+
+        const result = await response.json();
+        ttsSettings = result.settings;
+
+        document.getElementById('ttsSaveStatus').textContent =
+            '✓ Voice settings saved.';
+
+        renderTTSUsers();
+
+    } catch (error) {
+        document.getElementById('ttsSaveStatus').textContent =
+            'Could not save voice settings.';
+        console.error(error);
+    }
+}
+
+function getTTSVoice(name) {
+    return availableTTSVoices.find(voice => voice.name === name) || null;
+}
+
+function speakTTSPreview(text, voiceName) {
+    if (!('speechSynthesis' in window)) {
+        return alert('Speech synthesis is not available.');
+    }
+
+    speechSynthesis.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voice = getTTSVoice(voiceName || ttsSettings.defaultVoice);
+
+    if (voice) utterance.voice = voice;
+
+    utterance.rate = ttsSettings.rate || 1;
+    utterance.pitch = ttsSettings.pitch || 1;
+    utterance.volume = ttsSettings.volume ?? 1;
+
+    speechSynthesis.speak(utterance);
+}
+
+function testDefaultTTS() {
+    speakTTSPreview('This is a test of the StreamFX chat voice system.');
+}
+
+function testUserTTS(user) {
+    const config = ttsSettings.users[user] || {};
+    speakTTSPreview('Hello. This is your assigned StreamFX voice.', config.voice);
+}
+
+function refreshTTSUsers() {
+    renderTTSUsers();
+    fetchTTSSettings();
+}
+
+document.getElementById('ttsMasterToggle').addEventListener('change',saveTTSSettings);
+document.getElementById('ttsDefaultVoice').addEventListener('change',saveTTSSettings);
+document.getElementById('ttsRate').addEventListener('change',saveTTSSettings);
+document.getElementById('ttsPitch').addEventListener('change',saveTTSSettings);
+document.getElementById('ttsVolume').addEventListener('change',saveTTSSettings);
+
+socket.on('tts_settings_updated', updated => {
+    ttsSettings = updated;
+
+    document.getElementById('ttsMasterToggle').checked = updated.enabled;
+    document.getElementById('ttsDefaultVoice').value = updated.defaultVoice || '';
+    document.getElementById('ttsRate').value = updated.rate;
+    document.getElementById('ttsPitch').value = updated.pitch;
+    document.getElementById('ttsVolume').value = updated.volume;
+
+    renderTTSUsers();
+});
+
+window.addEventListener('DOMContentLoaded', async () => {
+    await refreshSounds();
+    await refreshGiftSounds();
+    await refreshOverlayImages();
+    await initDashboard();
+    await fetchTTSSettings();
+});
+
+document.getElementById('btnConnect').onclick = () => {
+    const user = document.getElementById('tkUser').value;
+    if (!user) return alert('Enter TikTok Username!');
+    socket.emit('CONNECT_TIKTOK',user);
+};
+
+document.getElementById('btnDisconnect').onclick = () => {
+    socket.emit('DISCONNECT_TIKTOK');
+};
+</script>
 </body>
 </html>
