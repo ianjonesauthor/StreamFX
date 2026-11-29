@@ -1,1 +1,5 @@
 /bound_users/nuance_settings.json
+# Private API keys and environment settings
+.env
+.env.*
+!.env.example
