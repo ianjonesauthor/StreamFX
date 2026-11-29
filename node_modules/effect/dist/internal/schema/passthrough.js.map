@@ -1,0 +1,1 @@
+{"version":3,"file":"passthrough.js","names":[],"sources":["../../../src/internal/schema/passthrough.ts"],"sourcesContent":[null],"mappings":"AAAA,OAAO,KAAK,MAAM,MAAM,iBAAiB;AACzC,OAAO,KAAK,YAAY,MAAM,uBAAuB;AAErD;AACA,OAAO,MAAM,eAAe,gBAAG,MAAM,CAAC,IAAI,EAAE,CAAC,MAAM,CAAC,GAAG,EAAE;EACvD,MAAM,eAAE,YAAY,CAAC,WAAW,EAAE;EAClC,MAAM,eAAE,YAAY,CAAC,WAAW;CACjC,CAAC","ignoreList":[]}

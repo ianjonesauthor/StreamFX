@@ -1,12 +1,11 @@
-<!DOCTYPE html>
 
 <!DOCTYPE html>
-
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>StreamFX Live - Dashboard</title>
+
 <style>
 :root {
     --bg-dark:#090d16;
@@ -120,6 +119,22 @@ h3 {
 
 #log { color:var(--bright-gold); }
 #giftLog { color:#60a5fa; }
+#chatLog { color:#e2e8f0; }
+
+#chatLog .chat-message {
+    padding:5px 3px;
+    border-bottom:1px solid #1e293b;
+    overflow-wrap:anywhere;
+}
+
+#chatLog .chat-username {
+    color:#fbbf24;
+    font-weight:bold;
+}
+
+#chatLog .chat-comment {
+    color:#e2e8f0;
+}
 
 input,select {
     padding:10px;
@@ -389,6 +404,89 @@ small {
     padding:8px 2px;
 }
 
+/* LIVE VIEWER RANKING */
+
+.viewer-rank-card {
+    border:1px solid var(--bright-blue);
+}
+
+.viewer-rank-header {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    margin-bottom:10px;
+}
+
+.viewer-rank-header h3 {
+    color:var(--bright-blue);
+    text-align:left;
+    margin:0;
+}
+
+.viewer-count {
+    color:var(--bright-gold);
+    font-size:11px;
+    font-weight:bold;
+    white-space:nowrap;
+}
+
+.viewer-rank-list {
+    max-height:300px;
+    overflow-y:auto;
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+    scrollbar-width:thin;
+    scrollbar-color:#475569 #0b1120;
+}
+
+.viewer-rank-row {
+    display:grid;
+    grid-template-columns:25px 32px minmax(0,1fr);
+    align-items:center;
+    gap:8px;
+    background:#0b1120;
+    border:1px solid #1e3a8a;
+    border-radius:7px;
+    padding:6px 8px;
+    min-width:0;
+}
+
+.viewer-rank-number {
+    color:var(--bright-gold);
+    font-size:12px;
+    font-weight:800;
+    text-align:center;
+}
+
+.viewer-rank-avatar {
+    width:32px;
+    height:32px;
+    border-radius:50%;
+    object-fit:cover;
+    background:#172554;
+    border:1px solid #3b82f6;
+}
+
+.viewer-rank-name {
+    color:#e2e8f0;
+    font-size:11px;
+    font-weight:700;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+}
+
+.viewer-rank-empty {
+    color:#94a3b8;
+    font-size:11px;
+    text-align:center;
+    padding:18px 8px;
+    background:#0b1120;
+    border-radius:7px;
+}
+
 @media(max-width:1150px) {
     .dashboard-layout {
         max-width:900px;
@@ -458,6 +556,7 @@ small {
 }
 
 /* PANEL LAYOUT EDITOR */
+
 .layout-toolbar {
     width:100%;
     max-width:1600px;
@@ -468,19 +567,23 @@ small {
     margin:0 auto 12px;
     flex-wrap:wrap;
 }
+
 .layout-toolbar button {
     width:auto;
     min-width:145px;
     margin:0;
 }
+
 .layout-toolbar .layout-hint {
     color:#94a3b8;
     font-size:11px;
     margin-right:auto;
 }
+
 .layout-panel {
     position:relative;
 }
+
 .panel-drag-handle {
     display:none;
     align-items:center;
@@ -499,15 +602,20 @@ small {
     cursor:grab;
     user-select:none;
 }
+
 .panel-drag-handle:active { cursor:grabbing; }
+
 body.layout-unlocked .panel-drag-handle { display:flex; }
+
 body.layout-unlocked .layout-panel {
     outline:1px dashed rgba(59,130,246,.55);
     outline-offset:2px;
 }
+
 body.layout-unlocked .layout-panel.dragging {
     opacity:.4;
 }
+
 body.layout-unlocked .left-column,
 body.layout-unlocked .middle-column,
 body.layout-unlocked .right-column {
@@ -516,25 +624,29 @@ body.layout-unlocked .right-column {
     border-radius:10px;
     padding:6px;
 }
+
 body.layout-unlocked .layout-column.drop-ready {
     background:rgba(37,99,235,.08);
     border-color:#3b82f6;
 }
+
 .layout-panel.drop-before { box-shadow:0 -3px 0 #f59e0b; }
 .layout-panel.drop-after { box-shadow:0 3px 0 #f59e0b; }
+
 @media(max-width:800px) {
     .layout-toolbar { justify-content:stretch; }
     .layout-toolbar button { flex:1; }
 }
 
-
 /* DASHBOARD WIDTH AND CENTERING FIX */
+
 body {
     display:block !important;
     width:100%;
     min-width:0;
     padding:15px clamp(10px, 1.4vw, 26px);
 }
+
 #layoutToolbar {
     display:flex;
     width:100%;
@@ -545,18 +657,21 @@ body {
     align-items:center;
     gap:10px;
 }
+
 #layoutToolbar .layout-hint {
     flex:1 1 auto;
     min-width:0;
     margin-right:0;
     text-align:center;
 }
+
 #layoutToolbar button {
     flex:0 0 auto;
     width:auto;
     min-width:155px;
     white-space:nowrap;
 }
+
 .dashboard-layout {
     display:grid !important;
     width:100% !important;
@@ -567,45 +682,54 @@ body {
     justify-content:stretch;
     align-items:start;
 }
+
 .dashboard-layout > .left-column,
 .dashboard-layout > .middle-column,
 .dashboard-layout > .right-column {
     width:100%;
     min-width:0;
 }
+
 .dashboard-layout .card,
 .dashboard-layout .tts-panel {
     width:100%;
     min-width:0;
 }
+
 @media (max-width:1150px) {
     .dashboard-layout {
         grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) !important;
     }
 }
+
 @media (max-width:800px) {
     body { padding:10px; }
+
     #layoutToolbar {
         justify-content:center;
         flex-wrap:wrap;
     }
+
     #layoutToolbar .layout-hint {
         flex:1 0 100%;
         text-align:center;
     }
+
     #layoutToolbar button {
         flex:1 1 145px;
     }
+
     .dashboard-layout {
         grid-template-columns:minmax(0, 1fr) !important;
     }
 }
-
 </style>
 </head>
+
 <body>
+
 <div id="unlockOverlay">
-<button class="btn-gold" onclick="startApp()" style="width:240px;height:65px;font-size:18px;box-shadow:0 0 25px rgba(245,158,11,.4);">
+    <button class="btn-gold" onclick="startApp()" style="width:240px;height:65px;font-size:18px;box-shadow:0 0 25px rgba(245,158,11,.4);">
         CLICK TO START AUDIO
     </button>
 </div>
@@ -616,243 +740,388 @@ body {
     <button class="btn-dark-blue" id="layoutResetButton" type="button" style="display:none;">↺ RESET LAYOUT</button>
 </div>
 
-<div class="dashboard-layout"><div class="left-column"><aside class="tts-panel">
+<div class="dashboard-layout">
+
+<div class="left-column">
+
+<aside class="tts-panel">
+
 <h3>🔊 CHAT VOICE SYSTEM</h3>
+
 <div class="tts-master">
-<label for="ttsMasterToggle">MASTER TTS</label>
-<input id="ttsMasterToggle" type="checkbox"/>
+    <label for="ttsMasterToggle">MASTER TTS</label>
+    <input id="ttsMasterToggle" type="checkbox"/>
 </div>
+
 <div class="tts-control">
-<small>Default voice for other viewers</small>
-<select id="ttsDefaultVoice">
-<option value="">Loading voices...</option>
-</select>
-<div class="tts-muted" id="ttsAustralianVoiceStatus">Connecting to Windows OneCore voices...</div>
-<small>Speech speed</small>
-<input class="tts-range" id="ttsRate" max="2" min="0.5" step="0.1" type="range" value="1"/>
-<small>Pitch</small>
-<input class="tts-range" id="ttsPitch" max="2" min="0" step="0.1" type="range" value="1"/>
-<small>Volume</small>
-<input class="tts-range" id="ttsVolume" max="1" min="0" step="0.1" type="range" value="1"/>
-<button class="btn-blue" onclick="saveTTSSettings()">
-            SAVE VOICE SETTINGS
-        </button>
-<button class="btn-gold" onclick="testDefaultTTS()">
-            🧪 TEST DEFAULT VOICE
-        </button>
-<div class="tts-muted" id="ttsSaveStatus">
-            Windows OneCore voices are generated by the StreamFX server.
-        </div>
+
+    <small>Default voice for other viewers</small>
+
+    <select id="ttsDefaultVoice">
+        <option value="">Loading voices...</option>
+    </select>
+
+    <div class="tts-muted" id="ttsAustralianVoiceStatus">
+        Connecting to Windows OneCore voices...
+    </div>
+
+    <small>Speech speed</small>
+    <input class="tts-range" id="ttsRate" max="2" min="0.5" step="0.1" type="range" value="1"/>
+
+    <small>Pitch</small>
+    <input class="tts-range" id="ttsPitch" max="2" min="0" step="0.1" type="range" value="1"/>
+
+    <small>Volume</small>
+    <input class="tts-range" id="ttsVolume" max="1" min="0" step="0.1" type="range" value="1"/>
+
+    <button class="btn-blue" onclick="saveTTSSettings()">
+        SAVE VOICE SETTINGS
+    </button>
+
+    <button class="btn-gold" onclick="testDefaultTTS()">
+        🧪 TEST DEFAULT VOICE
+    </button>
+
+    <div class="tts-muted" id="ttsSaveStatus">
+        Windows OneCore voices are generated by the StreamFX server.
+    </div>
+
 </div>
+
 <div class="flex-row" style="margin:12px 0 8px;">
-<strong style="font-size:12px;color:#60a5fa;">
-            BOUND USERS
-        </strong>
-<button class="btn-mini" onclick="refreshTTSUsers()">
-            ↻ REFRESH
-        </button>
+    <strong style="font-size:12px;color:#60a5fa;">
+        BOUND USERS
+    </strong>
+    <button class="btn-mini" onclick="refreshTTSUsers()">
+        ↻ REFRESH
+    </button>
 </div>
+
 <div class="tts-user-list" id="ttsUserList">
-<div class="tts-muted">Loading bound users...</div>
+    <div class="tts-muted">Loading bound users...</div>
 </div>
-</aside><div class="card logs-card">
-<h3 style="color:var(--bright-blue);">LIVE LOGS</h3>
-<div class="log-container">
-<div>
-<small style="color:var(--bright-red);font-weight:bold;">EVENT LOG</small>
-<div class="log-box" id="log"></div>
-</div>
-<div>
-<small style="color:var(--bright-gold);font-weight:bold;">GIFT LOG</small>
-<div class="log-box" id="giftLog"></div>
-</div>
-</div>
-</div></div><div class="middle-column"><div class="card" style="border:1px solid var(--bright-red);">
-<h2>StreamFX Live</h2>
-<button class="btn-gold" onclick="document.getElementById('rankModal').style.display='block'">
-            VIEW RANK SYSTEM
-        </button>
-<button class="btn-blue" onclick="window.open('/nuance/','_blank')">
-            OPEN NUANCE AI
-        </button>
-<input id="tkUser" placeholder="Enter TikTok Username"/>
-<div class="deck-grid">
-<button class="btn-red" id="btnConnect">CONNECT TO TIKTOK</button>
-<button class="btn-dark-blue" id="btnDisconnect">DISCONNECT</button>
-</div>
-<div id="status" style="margin-top:8px;font-size:12px;color:var(--bright-gold);font-weight:bold;text-align:center;">
-            Status: Disconnected
+
+</aside>
+
+<div class="card logs-card">
+
+    <h3 style="color:var(--bright-blue);">LIVE LOGS</h3>
+
+    <div class="log-container">
+
+        <div>
+            <small style="color:#22c55e;font-weight:bold;">
+                LIVE TIKTOK CHAT
+            </small>
+            <div class="log-box" id="chatLog">
+                <div style="color:#64748b;">
+                    Waiting for TikTok chat messages...
+                </div>
+            </div>
         </div>
-</div><div class="modal" id="rankModal">
-<div class="modal-content">
-<h2 style="color:var(--bright-gold);">Rank Progression</h2>
-<p style="font-size:13px;color:#e2e8f0;">
-                ⭐ Stars (1-5) | 🏆 Trophies (6-30) | 👑 Crowns (31-155) | 💎 Diamonds (300+)
-            </p>
-<button class="btn-red" onclick="document.getElementById('rankModal').style.display='none'">
-                CLOSE
-            </button>
+
+        <div>
+            <small style="color:var(--bright-red);font-weight:bold;">
+                EVENT LOG
+            </small>
+            <div class="log-box" id="log"></div>
+        </div>
+
+        <div>
+            <small style="color:var(--bright-gold);font-weight:bold;">
+                GIFT LOG
+            </small>
+            <div class="log-box" id="giftLog"></div>
+        </div>
+
+    </div>
 </div>
-</div><div class="card" style="border:1px solid var(--bright-blue);">
-<h3 style="color:var(--bright-blue);">DEFAULT UNBOUND NEW JOIN &amp; FOLLOW GREETING</h3>
-<div class="flex-row">
-<small>Default User Join Sound (.mp3, .m4a)</small>
-<button class="btn-mini" onclick="refreshSounds()">🔄 Refresh Sounds</button>
+
 </div>
-<select id="defaultSoundFile">
-<option value="">Select join sound...</option>
-</select>
-<div class="controls">
-<button class="btn-dark-blue" onclick="previewAudioElement('defaultSoundFile')">▶️ PLAY JOIN SOUND</button>
-<button class="btn-dark-blue" onclick="stopPreview()">⏹️ STOP</button>
+
+<div class="middle-column">
+
+<div class="card" style="border:1px solid var(--bright-red);">
+
+    <h2>StreamFX Live</h2>
+
+    <button class="btn-gold" onclick="document.getElementById('rankModal').style.display='block'">
+        VIEW RANK SYSTEM
+    </button>
+
+    <button class="btn-blue" onclick="window.open('/nuance/','_blank')">
+        OPEN NUANCE AI
+    </button>
+
+    <input id="tkUser" placeholder="Enter TikTok Username"/>
+
+    <div class="deck-grid">
+        <button class="btn-red" id="btnConnect">CONNECT TO TIKTOK</button>
+        <button class="btn-dark-blue" id="btnDisconnect">DISCONNECT</button>
+    </div>
+
+    <div id="status" style="margin-top:8px;font-size:12px;color:var(--bright-gold);font-weight:bold;text-align:center;">
+        Status: Disconnected
+    </div>
+
 </div>
-<div class="flex-row" style="margin-top:12px;">
-<small>Default New Follower Audio (.mp3, .m4a)</small>
-</div>
-<select id="defaultFollowSoundFile">
-<option value="">Select follow sound...</option>
-</select>
-<div class="controls">
-<button class="btn-dark-blue" onclick="previewAudioElement('defaultFollowSoundFile')">▶️ PLAY FOLLOW SOUND</button>
-<button class="btn-dark-blue" onclick="stopPreview()">⏹️ STOP</button>
-</div>
-<div class="image-preview-container">
-<div style="flex-grow:1;overflow:hidden;">
-<div class="flex-row">
-<small>Greeting Overlay Image (or user avatar fallback)</small>
-<button class="btn-mini" onclick="refreshOverlayImages()">🔄 Refresh Repo</button>
-</div>
-<select id="defaultImageSelect" onchange="selectAsset('defaultImageSelect','defaultImageUrl','defaultPreviewImg')">
-<option value="USE_AVATAR">⭐ [USE USER'S TIKTOK AVATAR]</option>
-<option value="">Select repo image...</option>
-</select>
-<input id="defaultImageUrl" type="hidden"/>
-</div>
-<div>
-<small>Preview</small>
-<div class="preview-box">
-<img alt="Preview" id="defaultPreviewImg"/>
-</div>
-</div>
-</div>
-<button class="btn-blue" onclick="saveDefaultSettings()" style="margin-top:12px;">
-            SAVE DEFAULT JOIN &amp; FOLLOW SETTINGS
-        </button>
-<div class="deck-grid">
-<button class="btn-gold" onclick="testAlert('default')">🧪 TEST DEFAULT JOIN</button>
-<button class="btn-gold" onclick="testAlert('follow')">🧪 TEST DEFAULT FOLLOW</button>
-</div>
-</div><div class="card" style="border:1px solid var(--crimson-red);">
-<h3 style="color:var(--bright-red);">BIND USER TO SOUND &amp; IMAGE</h3>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-<div>
-<small>Bound Users</small>
-<select id="userName" onchange="loadBoundUserSettings()">
-<option value="">Bound Users...</option>
-</select>
-<div class="controls" style="margin-top:4px;">
-<button class="btn-gold" onclick="testBoundUserAlert()" style="font-size:10px;padding:6px;">🧪 TEST</button>
-<button class="btn-red" onclick="removeBinding()" style="font-size:10px;padding:6px;">UNBIND</button>
-</div>
-<div style="margin-top:6px;">
-<small>Search Unbound Joins</small>
-</div>
-<input id="unboundUserSearch" list="unboundUserList" placeholder="Type or select user..."/>
-<datalist id="unboundUserList">
-<option value="">Waiting for joins...</option>
-</datalist>
-</div>
-<div>
-<div class="flex-row">
-<small>Sound Assignment</small>
-<button class="btn-mini" onclick="refreshSounds()">🔄 Refresh</button>
-</div>
-<select id="userFile">
-<option value="">Select sound...</option>
-</select>
-<div class="controls">
-<button class="btn-dark-blue" onclick="previewAudioElement('userFile')">▶️ PLAY</button>
-<button class="btn-dark-blue" onclick="stopPreview()">⏹️ STOP</button>
-</div>
-</div>
-</div>
-<div class="image-preview-container">
-<div style="flex-grow:1;overflow:hidden;">
-<div class="flex-row">
-<small>Overlay &amp; Gift Images</small>
-<button class="btn-mini" onclick="refreshOverlayImages()">🔄 Refresh Repo</button>
-</div>
-<select id="userImageSelect" onchange="selectAsset('userImageSelect','userImageUrl','userPreviewImg')">
-<option value="USE_AVATAR">⭐ [USE USER'S TIKTOK AVATAR]</option>
-<option value="">Select repo image...</option>
-</select>
-<input id="userImageUrl" type="hidden"/>
-</div>
-<div>
-<small>Preview</small>
-<div class="preview-box">
-<img alt="Preview" id="userPreviewImg"/>
-</div>
-</div>
-</div>
-<button class="btn-blue" onclick="saveBinding('user')" style="margin-top:10px;">
-            SAVE USER BINDING
-        </button>
-<button class="btn-gold" onclick="testAlert('user')">
-            🧪 TEST USER ALERT
-        </button>
-</div></div><div class="right-column"><div class="card" style="border:1px solid var(--royal-gold);">
-<h3 style="color:var(--bright-gold);">GITHUB REPO SYNC</h3>
-<p style="font-size:12px;color:#94a3b8;margin:0 0 8px;text-align:center;">
-            Instantly stage, commit, and push your entire local StreamFX Live folder.
+
+<div class="modal" id="rankModal">
+    <div class="modal-content">
+        <h2 style="color:var(--bright-gold);">Rank Progression</h2>
+        <p style="font-size:13px;color:#e2e8f0;">
+            ⭐ Stars (1-5) | 🏆 Trophies (6-30) | 👑 Crowns (31-155) | 💎 Diamonds (300+)
         </p>
-<button class="btn-blue" id="gitSyncBtn" onclick="syncToGitHub()">
-            🚀 SYNC FOLDER TO GITHUB
+        <button class="btn-red" onclick="document.getElementById('rankModal').style.display='none'">
+            CLOSE
         </button>
-<div id="gitStatus" style="margin-top:6px;font-size:12px;font-weight:bold;text-align:center;"></div>
-</div><div class="card" style="border:1px solid var(--royal-gold);">
-<h3 style="color:var(--bright-gold);">BIND GIFT TO SOUND &amp; IMAGE</h3>
-<select id="giftDropdown">
-<option value="">Select a gift...</option>
-</select>
-<div class="flex-row" style="margin-top:8px;">
-<small>Gift Sound Assignment (.mp3, .m4a)</small>
-<button class="btn-mini" onclick="refreshGiftSounds()">🔄 Refresh Gift Sounds</button>
+    </div>
 </div>
-<select id="giftFile">
-<option value="">Select sound...</option>
-</select>
-<div class="controls">
-<button class="btn-dark-blue" onclick="previewAudioElement('giftFile')">▶️ PLAY</button>
-<button class="btn-dark-blue" onclick="stopPreview()">⏹️ STOP</button>
+
+<div class="card" style="border:1px solid var(--bright-blue);">
+
+    <h3 style="color:var(--bright-blue);">DEFAULT UNBOUND NEW JOIN &amp; FOLLOW GREETING</h3>
+
+    <div class="flex-row">
+        <small>Default User Join Sound (.mp3, .m4a)</small>
+        <button class="btn-mini" onclick="refreshSounds()">🔄 Refresh Sounds</button>
+    </div>
+
+    <select id="defaultSoundFile">
+        <option value="">Select join sound...</option>
+    </select>
+
+    <div class="controls">
+        <button class="btn-dark-blue" onclick="previewAudioElement('defaultSoundFile')">▶️ PLAY JOIN SOUND</button>
+        <button class="btn-dark-blue" onclick="stopPreview()">⏹️ STOP</button>
+    </div>
+
+    <div class="flex-row" style="margin-top:12px;">
+        <small>Default New Follower Audio (.mp3, .m4a)</small>
+    </div>
+
+    <select id="defaultFollowSoundFile">
+        <option value="">Select follow sound...</option>
+    </select>
+
+    <div class="controls">
+        <button class="btn-dark-blue" onclick="previewAudioElement('defaultFollowSoundFile')">▶️ PLAY FOLLOW SOUND</button>
+        <button class="btn-dark-blue" onclick="stopPreview()">⏹️ STOP</button>
+    </div>
+
+    <div class="image-preview-container">
+        <div style="flex-grow:1;overflow:hidden;">
+            <div class="flex-row">
+                <small>Greeting Overlay Image (or user avatar fallback)</small>
+                <button class="btn-mini" onclick="refreshOverlayImages()">🔄 Refresh Repo</button>
+            </div>
+            <select id="defaultImageSelect" onchange="selectAsset('defaultImageSelect','defaultImageUrl','defaultPreviewImg')">
+                <option value="USE_AVATAR">⭐ [USE USER'S TIKTOK AVATAR]</option>
+                <option value="">Select repo image...</option>
+            </select>
+            <input id="defaultImageUrl" type="hidden"/>
+        </div>
+
+        <div>
+            <small>Preview</small>
+            <div class="preview-box">
+                <img alt="Preview" id="defaultPreviewImg"/>
+            </div>
+        </div>
+    </div>
+
+    <button class="btn-blue" onclick="saveDefaultSettings()" style="margin-top:12px;">
+        SAVE DEFAULT JOIN &amp; FOLLOW SETTINGS
+    </button>
+
+    <div class="deck-grid">
+        <button class="btn-gold" onclick="testAlert('default')">🧪 TEST DEFAULT JOIN</button>
+        <button class="btn-gold" onclick="testAlert('follow')">🧪 TEST DEFAULT FOLLOW</button>
+    </div>
+
 </div>
-<div class="image-preview-container">
-<div style="flex-grow:1;overflow:hidden;">
-<div class="flex-row">
-<small>Overlay &amp; Gift Images</small>
-<button class="btn-mini" onclick="refreshOverlayImages()">🔄 Refresh Repo</button>
+
+<div class="card" style="border:1px solid var(--crimson-red);">
+
+    <h3 style="color:var(--bright-red);">BIND USER TO SOUND &amp; IMAGE</h3>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+
+        <div>
+            <small>Bound Users</small>
+
+            <select id="userName" onchange="loadBoundUserSettings()">
+                <option value="">Bound Users...</option>
+            </select>
+
+            <div class="controls" style="margin-top:4px;">
+                <button class="btn-gold" onclick="testBoundUserAlert()" style="font-size:10px;padding:6px;">🧪 TEST</button>
+                <button class="btn-red" onclick="removeBinding()" style="font-size:10px;padding:6px;">UNBIND</button>
+            </div>
+
+            <div style="margin-top:6px;">
+                <small>Search Unbound Joins</small>
+            </div>
+
+            <input id="unboundUserSearch" list="unboundUserList" placeholder="Type or select user..."/>
+
+            <datalist id="unboundUserList">
+                <option value="">Waiting for joins...</option>
+            </datalist>
+        </div>
+
+        <div>
+            <div class="flex-row">
+                <small>Sound Assignment</small>
+                <button class="btn-mini" onclick="refreshSounds()">🔄 Refresh</button>
+            </div>
+
+            <select id="userFile">
+                <option value="">Select sound...</option>
+            </select>
+
+            <div class="controls">
+                <button class="btn-dark-blue" onclick="previewAudioElement('userFile')">▶️ PLAY</button>
+                <button class="btn-dark-blue" onclick="stopPreview()">⏹️ STOP</button>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="image-preview-container">
+        <div style="flex-grow:1;overflow:hidden;">
+            <div class="flex-row">
+                <small>Overlay &amp; Gift Images</small>
+                <button class="btn-mini" onclick="refreshOverlayImages()">🔄 Refresh Repo</button>
+            </div>
+
+            <select id="userImageSelect" onchange="selectAsset('userImageSelect','userImageUrl','userPreviewImg')">
+                <option value="USE_AVATAR">⭐ [USE USER'S TIKTOK AVATAR]</option>
+                <option value="">Select repo image...</option>
+            </select>
+
+            <input id="userImageUrl" type="hidden"/>
+        </div>
+
+        <div>
+            <small>Preview</small>
+            <div class="preview-box">
+                <img alt="Preview" id="userPreviewImg"/>
+            </div>
+        </div>
+    </div>
+
+    <button class="btn-blue" onclick="saveBinding('user')" style="margin-top:10px;">
+        SAVE USER BINDING
+    </button>
+
+    <button class="btn-gold" onclick="testAlert('user')">
+        🧪 TEST USER ALERT
+    </button>
+
 </div>
-<select id="giftImageSelect" onchange="selectAsset('giftImageSelect','giftImageUrl','giftPreviewImg')">
-<option value="USE_AVATAR">⭐ [USE USER'S TIKTOK AVATAR]</option>
-<option value="">Select repo image...</option>
-</select>
-<input id="giftImageUrl" type="hidden"/>
+
 </div>
-<div>
-<small>Preview</small>
-<div class="preview-box">
-<img alt="Preview" id="giftPreviewImg"/>
+
+<div class="right-column">
+
+<!-- LIVE VIEWER RANKING -->
+
+<div class="card viewer-rank-card">
+
+    <div class="viewer-rank-header">
+        <h3>🏆 LIVE VIEWER RANKING</h3>
+        <span class="viewer-count" id="liveViewerCount">LIVE: --</span>
+    </div>
+
+    <div class="viewer-rank-list" id="viewerRankList">
+        <div class="viewer-rank-empty">
+            Waiting for TikTok viewer rankings...
+        </div>
+    </div>
+
+    <div class="tts-muted" id="viewerRankStatus">
+        Ranked viewers will appear here when TikTok sends them.
+    </div>
+
+</div>
+
+<div class="card" style="border:1px solid var(--royal-gold);">
+
+    <h3 style="color:var(--bright-gold);">GITHUB REPO SYNC</h3>
+
+    <p style="font-size:12px;color:#94a3b8;margin:0 0 8px;text-align:center;">
+        Instantly stage, commit, and push your entire local StreamFX Live folder.
+    </p>
+
+    <button class="btn-blue" id="gitSyncBtn" onclick="syncToGitHub()">
+        🚀 SYNC FOLDER TO GITHUB
+    </button>
+
+    <div id="gitStatus" style="margin-top:6px;font-size:12px;font-weight:bold;text-align:center;"></div>
+
+</div>
+
+<div class="card" style="border:1px solid var(--royal-gold);">
+
+    <h3 style="color:var(--bright-gold);">BIND GIFT TO SOUND &amp; IMAGE</h3>
+
+    <select id="giftDropdown">
+        <option value="">Select a gift...</option>
+    </select>
+
+    <div class="flex-row" style="margin-top:8px;">
+        <small>Gift Sound Assignment (.mp3, .m4a)</small>
+        <button class="btn-mini" onclick="refreshGiftSounds()">🔄 Refresh Gift Sounds</button>
+    </div>
+
+    <select id="giftFile">
+        <option value="">Select sound...</option>
+    </select>
+
+    <div class="controls">
+        <button class="btn-dark-blue" onclick="previewAudioElement('giftFile')">▶️ PLAY</button>
+        <button class="btn-dark-blue" onclick="stopPreview()">⏹️ STOP</button>
+    </div>
+
+    <div class="image-preview-container">
+        <div style="flex-grow:1;overflow:hidden;">
+            <div class="flex-row">
+                <small>Overlay &amp; Gift Images</small>
+                <button class="btn-mini" onclick="refreshOverlayImages()">🔄 Refresh Repo</button>
+            </div>
+
+            <select id="giftImageSelect" onchange="selectAsset('giftImageSelect','giftImageUrl','giftPreviewImg')">
+                <option value="USE_AVATAR">⭐ [USE USER'S TIKTOK AVATAR]</option>
+                <option value="">Select repo image...</option>
+            </select>
+
+            <input id="giftImageUrl" type="hidden"/>
+        </div>
+
+        <div>
+            <small>Preview</small>
+            <div class="preview-box">
+                <img alt="Preview" id="giftPreviewImg"/>
+            </div>
+        </div>
+    </div>
+
+    <button class="btn-blue" onclick="saveBinding('gift')" style="margin-top:10px;">
+        SAVE GIFT BINDING TO DATABASE
+    </button>
+
+    <button class="btn-gold" onclick="testAlert('gift')">
+        🧪 TEST GIFT ALERT
+    </button>
+
+</div>
+
 </div>
 </div>
-</div>
-<button class="btn-blue" onclick="saveBinding('gift')" style="margin-top:10px;">
-            SAVE GIFT BINDING TO DATABASE
-        </button>
-<button class="btn-gold" onclick="testAlert('gift')">
-            🧪 TEST GIFT ALERT
-        </button>
-</div></div></div>
+
 <script src="/socket.io/socket.io.js"></script>
+
 <script>
 /* STREAMFX LIVE - @imjonesauthor */
 
@@ -864,6 +1133,127 @@ let userImages = {};
 let giftImages = {};
 let defaultSettings = {};
 let currentAudio = null;
+
+/* LIVE VIEWER RANKING */
+
+function updateViewerRanking(data) {
+    const list = document.getElementById('viewerRankList');
+    const count = document.getElementById('liveViewerCount');
+    const status = document.getElementById('viewerRankStatus');
+
+    if (!list || !count || !status) return;
+
+    const viewerCount = Number(data?.viewerCount);
+
+    count.textContent = Number.isFinite(viewerCount)
+        ? `LIVE: ${viewerCount.toLocaleString()}`
+        : 'LIVE: --';
+
+    const viewers = Array.isArray(data?.topViewers)
+        ? data.topViewers
+        : [];
+
+    if (!viewers.length) {
+        list.innerHTML = `
+            <div class="viewer-rank-empty">
+                No ranked viewers supplied yet.
+            </div>
+        `;
+
+        status.textContent =
+            'Waiting for the next TikTok viewer update.';
+
+        return;
+    }
+
+    const normalized = viewers.map((entry, index) => {
+        const user = entry?.user || entry?.viewer || entry || {};
+
+        const rankValue =
+            entry?.rank ??
+            entry?.position ??
+            entry?.place ??
+            user?.rank;
+
+        const parsedRank = Number(rankValue);
+
+        return {
+            index,
+            rank: Number.isFinite(parsedRank) && parsedRank > 0
+                ? parsedRank
+                : index + 1,
+
+            username: String(
+                user?.uniqueId ||
+                user?.username ||
+                user?.nickname ||
+                user?.displayName ||
+                user?.name ||
+                entry?.uniqueId ||
+                ''
+            ).replace(/^@/, '').trim(),
+
+            avatar:
+                user?.profilePictureUrl ||
+                user?.avatarUrl ||
+                user?.avatar ||
+                user?.avatarThumb ||
+                ''
+        };
+    }).filter(viewer => viewer.username);
+
+    normalized.sort((a, b) => a.rank - b.rank);
+
+    const seen = new Set();
+
+    const uniqueViewers = normalized.filter(viewer => {
+        const key = viewer.username.toLowerCase();
+
+        if (seen.has(key)) return false;
+
+        seen.add(key);
+        return true;
+    });
+
+    list.replaceChildren();
+
+    uniqueViewers.forEach((viewer, index) => {
+        const row = document.createElement('div');
+        row.className = 'viewer-rank-row';
+
+        const rank = document.createElement('span');
+        rank.className = 'viewer-rank-number';
+        rank.textContent = String(viewer.rank || index + 1);
+
+        const avatar = document.createElement('img');
+        avatar.className = 'viewer-rank-avatar';
+        avatar.alt = '';
+        avatar.loading = 'lazy';
+
+        if (viewer.avatar) {
+            avatar.src = viewer.avatar;
+
+            avatar.addEventListener('error', () => {
+                avatar.style.visibility = 'hidden';
+            });
+        } else {
+            avatar.style.visibility = 'hidden';
+        }
+
+        const name = document.createElement('span');
+        name.className = 'viewer-rank-name';
+        name.textContent = '@' + viewer.username;
+
+        row.append(rank, avatar, name);
+        list.appendChild(row);
+    });
+
+    status.textContent = uniqueViewers.length
+        ? `Showing ${uniqueViewers.length} ranked viewers supplied by TikTok.`
+        : 'TikTok has not supplied any viewer usernames yet.';
+}
+
+socket.on('tiktok_viewers', updateViewerRanking);
 
 function startApp() {
     document.getElementById('unlockOverlay').style.display = 'none';
@@ -1052,6 +1442,63 @@ function appendToLog(id,message) {
     logBox.appendChild(line);
     logBox.scrollTop = logBox.scrollHeight;
 }
+
+/* TIKTOK LIVE CHAT DISPLAY - @imjonesauthor */
+
+function appendChatMessage(username, message) {
+    const chatBox = document.getElementById('chatLog');
+    if (!chatBox) return;
+
+    if (
+        chatBox.children.length === 1 &&
+        chatBox.textContent.includes('Waiting for TikTok chat')
+    ) {
+        chatBox.innerHTML = '';
+    }
+
+    const line = document.createElement('div');
+    line.className = 'chat-message';
+
+    const name = document.createElement('span');
+    name.className = 'chat-username';
+    name.textContent = '@' + username + ': ';
+
+    const comment = document.createElement('span');
+    comment.className = 'chat-comment';
+    comment.textContent = message;
+
+    line.appendChild(name);
+    line.appendChild(comment);
+
+    chatBox.appendChild(line);
+
+    while (chatBox.children.length > 150) {
+        chatBox.removeChild(chatBox.firstChild);
+    }
+
+    chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+socket.on('tiktok_chat', data => {
+    if (!data) return;
+
+    const username =
+        data.username ||
+        data.uniqueId ||
+        data.user?.uniqueId ||
+        data.user?.nickname ||
+        'viewer';
+
+    const message =
+        data.comment ||
+        data.message ||
+        data.text ||
+        '';
+
+    if (!message) return;
+
+    appendChatMessage(username, message);
+});
 
 function removeBinding() {
     const user = document.getElementById('userName').value;
@@ -1640,6 +2087,7 @@ socket.on('tts_audio', payload => {
                 URL.revokeObjectURL(url);
                 resolve();
             };
+
             audio.addEventListener('ended', finish, { once:true });
             audio.addEventListener('error', finish, { once:true });
 
@@ -1657,8 +2105,12 @@ socket.on('tts_audio', payload => {
 socket.on('tts_error', payload => {
     console.error('[StreamFX TTS]', payload && payload.message
         ? payload.message : 'Windows speech synthesis failed.');
+
     const status = document.getElementById('ttsSaveStatus');
-    if (status) status.textContent = 'TTS error: ' + (payload.message || 'Speech synthesis failed.');
+
+    if (status) {
+        status.textContent = 'TTS error: ' + (payload.message || 'Speech synthesis failed.');
+    }
 });
 
 socket.on('tts_settings_updated',updated => {
@@ -1721,12 +2173,15 @@ document.getElementById('btnDisconnect').onclick = () => {
 
 <script>
 /* STREAMFX LIVE PANEL LAYOUT EDITOR - @imjonesauthor */
+
 (() => {
     const STORAGE_KEY = 'streamfx-dashboard-panel-layout-v1';
     const dashboard = document.querySelector('.dashboard-layout');
+
     const columns = [...document.querySelectorAll(
         '.dashboard-layout > .left-column, .dashboard-layout > .middle-column, .dashboard-layout > .right-column'
     )];
+
     const lockButton = document.getElementById('layoutLockButton');
     const resetButton = document.getElementById('layoutResetButton');
     const hint = document.getElementById('layoutHint');
@@ -1750,10 +2205,12 @@ document.getElementById('btnDisconnect').onclick = () => {
     function preparePanels() {
         getPanels().forEach((panel, index) => {
             panel.classList.add('layout-panel');
+
             if (!panel.dataset.panelKey) {
                 const base = panelTitle(panel).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'panel';
                 panel.dataset.panelKey = `${base}-${index}`;
             }
+
             if (!panel.querySelector(':scope > .panel-drag-handle')) {
                 const handle = document.createElement('div');
                 handle.className = 'panel-drag-handle';
@@ -1773,25 +2230,38 @@ document.getElementById('btnDisconnect').onclick = () => {
                 .filter(el => el.matches('.layout-panel'))
                 .map(el => el.dataset.panelKey)
         }));
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(layout)); }
-        catch (error) { console.warn('Could not save dashboard layout:', error); }
+
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
+        } catch (error) {
+            console.warn('Could not save dashboard layout:', error);
+        }
     }
 
     function restoreLayout() {
         let saved;
-        try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); }
-        catch (_) { saved = null; }
+
+        try {
+            saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        } catch (_) {
+            saved = null;
+        }
+
         if (!Array.isArray(saved)) return;
 
         const panelMap = new Map(getPanels().map(panel => [panel.dataset.panelKey, panel]));
+
         const columnMap = {
             left: columns.find(c => c.classList.contains('left-column')),
             middle: columns.find(c => c.classList.contains('middle-column')),
             right: columns.find(c => c.classList.contains('right-column'))
         };
+
         saved.forEach(entry => {
             const destination = columnMap[entry.column];
+
             if (!destination || !Array.isArray(entry.panels)) return;
+
             entry.panels.forEach(key => {
                 const panel = panelMap.get(key);
                 if (panel) destination.appendChild(panel);
@@ -1801,13 +2271,18 @@ document.getElementById('btnDisconnect').onclick = () => {
 
     function setLocked(locked) {
         unlocked = !locked;
+
         document.body.classList.toggle('layout-unlocked', unlocked);
+
         lockButton.textContent = unlocked ? '🔒 LOCK LAYOUT' : '🔓 UNLOCK LAYOUT';
         lockButton.className = unlocked ? 'btn-red' : 'btn-gold';
+
         resetButton.style.display = unlocked ? 'inline-block' : 'none';
+
         hint.textContent = unlocked
             ? 'Layout unlocked: drag a panel handle to move it. Lock to save your arrangement.'
             : 'Panel layout is locked. Unlock to rearrange your dashboard.';
+
         if (locked) saveLayout();
     }
 
@@ -1821,41 +2296,63 @@ document.getElementById('btnDisconnect').onclick = () => {
     restoreLayout();
 
     lockButton.addEventListener('click', () => setLocked(unlocked));
+
     resetButton.addEventListener('click', () => {
-        try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+        try {
+            localStorage.removeItem(STORAGE_KEY);
+        } catch (_) {}
+
         window.location.reload();
     });
 
     dashboard.addEventListener('dragstart', event => {
-        if (!unlocked) { event.preventDefault(); return; }
+        if (!unlocked) {
+            event.preventDefault();
+            return;
+        }
+
         const handle = event.target.closest('.panel-drag-handle');
-        if (!handle) { event.preventDefault(); return; }
+
+        if (!handle) {
+            event.preventDefault();
+            return;
+        }
+
         draggedPanel = handle.parentElement;
         draggedPanel.classList.add('dragging');
+
         event.dataTransfer.effectAllowed = 'move';
         event.dataTransfer.setData('text/plain', draggedPanel.dataset.panelKey);
     });
 
     dashboard.addEventListener('dragend', () => {
         if (draggedPanel) draggedPanel.classList.remove('dragging');
+
         draggedPanel = null;
         clearDropMarks();
     });
 
     dashboard.addEventListener('dragover', event => {
         if (!unlocked || !draggedPanel) return;
+
         const column = event.target.closest('.left-column, .middle-column, .right-column');
+
         if (!column) return;
+
         event.preventDefault();
         event.dataTransfer.dropEffect = 'move';
+
         columns.forEach(c => c.classList.toggle('drop-ready', c === column));
 
         const target = event.target.closest('.layout-panel');
+
         document.querySelectorAll('.drop-before, .drop-after').forEach(el =>
             el.classList.remove('drop-before', 'drop-after')
         );
+
         if (target && target !== draggedPanel && target.parentElement === column) {
             const rect = target.getBoundingClientRect();
+
             target.classList.toggle('drop-before', event.clientY < rect.top + rect.height / 2);
             target.classList.toggle('drop-after', event.clientY >= rect.top + rect.height / 2);
         }
@@ -1863,18 +2360,24 @@ document.getElementById('btnDisconnect').onclick = () => {
 
     dashboard.addEventListener('drop', event => {
         if (!unlocked || !draggedPanel) return;
+
         const column = event.target.closest('.left-column, .middle-column, .right-column');
+
         if (!column) return;
+
         event.preventDefault();
 
         const target = event.target.closest('.layout-panel');
+
         if (target && target !== draggedPanel && target.parentElement === column) {
             const rect = target.getBoundingClientRect();
             const insertBefore = event.clientY < rect.top + rect.height / 2;
+
             column.insertBefore(draggedPanel, insertBefore ? target : target.nextSibling);
         } else {
             column.appendChild(draggedPanel);
         }
+
         clearDropMarks();
         saveLayout();
     });

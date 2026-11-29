@@ -1,9 +1,9 @@
 {
-  "enabled": false,
+  "enabled": true,
   "defaultVoice": "Microsoft Catherine",
-  "rate": 1,
-  "pitch": 1,
-  "volume": 1,
+  "rate": 1.2,
+  "pitch": 1.4,
+  "volume": 0.5,
   "users": {
     "absinthe_00": {
       "enabled": true,

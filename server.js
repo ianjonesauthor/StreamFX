@@ -1,48 +1,113 @@
+
 const fs = require('fs');
 const express = require('express');
 const app = express();
 const http = require('http').createServer(app);
-const io = require('socket.io')(http, { cors: { origin: "*" } });
-const { WebcastPushConnection } = require('tiktok-live-connector');
+const io = require('socket.io')(http, {
+    cors: { origin: "*" }
+});
 const path = require('path');
 const { exec } = require('child_process');
 
+// =====================================================
+// STREAMFX LIVE - @imjonesauthor
+// =====================================================
+
+// Load local environment settings
+const envFilePath = path.join(__dirname, '.env');
+
+if (fs.existsSync(envFilePath)) {
+    const envLines = fs.readFileSync(envFilePath, 'utf8').split(/\r?\n/);
+
+    for (const line of envLines) {
+        const trimmed = line.trim();
+
+        if (!trimmed || trimmed.startsWith('#')) continue;
+
+        const separator = trimmed.indexOf('=');
+        if (separator === -1) continue;
+
+        const key = trimmed.slice(0, separator).trim();
+        let value = trimmed.slice(separator + 1).trim();
+
+        if (
+            (value.startsWith('"') && value.endsWith('"')) ||
+            (value.startsWith("'") && value.endsWith("'"))
+        ) {
+            value = value.slice(1, -1);
+        }
+
+        if (key && process.env[key] === undefined) {
+            process.env[key] = value;
+        }
+    }
+}
+
+// =====================================================
+// STATIC FILES AND MIDDLEWARE
+// =====================================================
+
+app.use(express.json({ limit: '2mb' }));
+
 app.use(express.static(__dirname));
+
+// Keep standalone add-on files accessible.
+// This does not connect to NuanceLabs.
 app.use("/nuance", express.static(path.join(__dirname, "nuance-addon")));
 app.use("/tts", express.static(path.join(__dirname, "tts")));
-app.use(express.static('public'));
-app.use(express.json());
+app.use(express.static(path.join(__dirname, "public")));
 
-// Directories
+// =====================================================
+// DIRECTORIES
+// =====================================================
+
 const boundUsersDir = path.join(__dirname, 'bound_users');
 const giftDir = path.join(__dirname, 'gifts');
 const soundsDir = path.join(__dirname, 'sounds');
 const giftSoundsDir = path.join(__dirname, 'gift_sounds');
 const overlaysDir = path.join(__dirname, 'overlays');
 
-[boundUsersDir, giftDir, soundsDir, giftSoundsDir, overlaysDir].forEach(dir => {
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+[
+    boundUsersDir,
+    giftDir,
+    soundsDir,
+    giftSoundsDir,
+    overlaysDir
+].forEach(dir => {
+    if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+    }
 });
 
-// Paths
+// =====================================================
+// FILE PATHS
+// =====================================================
+
 const userBindingsPath = path.join(boundUsersDir, 'bindings.json');
 const giftBindingsPath = path.join(boundUsersDir, 'gift_bindings.json');
 const userImagesPath = path.join(boundUsersDir, 'user_images.json');
 const giftImagesPath = path.join(boundUsersDir, 'gift_images.json');
 const defaultSettingsPath = path.join(boundUsersDir, 'default_settings.json');
-const nuanceSettingsPath = path.join(boundUsersDir, 'nuance_settings.json');
 const ttsSettingsPath = path.join(boundUsersDir, 'tts_settings.json');
 const giftsTxtPath = path.join(giftDir, 'gifts.txt');
 const joinedUsersPath = path.join(boundUsersDir, 'users.txt');
 
-// Load JSON safely
+// =====================================================
+// LOAD JSON SAFELY
+// =====================================================
+
 const loadJSON = (filePath) => {
     try {
         return fs.existsSync(filePath)
             ? JSON.parse(fs.readFileSync(filePath, 'utf8'))
             : {};
-    } catch (e) {
-        console.error("Could not load JSON:", filePath, e.message);
+    } catch (error) {
+        console.error(
+            '[StreamFX] Could not load JSON:',
+            filePath,
+            error.message
+        );
+
         return {};
     }
 };
@@ -52,11 +117,14 @@ let giftBindings = loadJSON(giftBindingsPath);
 let userImages = loadJSON(userImagesPath);
 let giftImages = loadJSON(giftImagesPath);
 let defaultSettings = loadJSON(defaultSettingsPath);
-let nuanceSettings = loadJSON(nuanceSettingsPath);
 
-// Native TTS settings
+// =====================================================
+// NATIVE WINDOWS TTS SETTINGS
+// =====================================================
+
 function normaliseTTSSettings(data) {
     const source = data && typeof data === "object" ? data : {};
+
     const users = source.users && typeof source.users === "object"
         ? source.users
         : {};
@@ -65,6 +133,7 @@ function normaliseTTSSettings(data) {
 
     for (const [name, value] of Object.entries(users)) {
         const key = String(name).toLowerCase().trim().slice(0, 80);
+
         if (!key || !value || typeof value !== "object") continue;
 
         cleanUsers[key] = {
@@ -77,36 +146,62 @@ function normaliseTTSSettings(data) {
 
     return {
         enabled: source.enabled === true,
+
         defaultVoice: typeof source.defaultVoice === "string"
             ? source.defaultVoice.slice(0, 200)
             : "",
+
         rate: Math.max(0.5, Math.min(2, Number(source.rate) || 1)),
+
         pitch: Math.max(0, Math.min(2, Number(source.pitch) || 1)),
-        volume: Math.max(0, Math.min(1,
-            source.volume === undefined ? 1 : Number(source.volume))),
+
+        volume: Math.max(
+            0,
+            Math.min(
+                1,
+                source.volume === undefined ? 1 : Number(source.volume)
+            )
+        ),
+
         users: cleanUsers
     };
 }
 
-let ttsSettings = normaliseTTSSettings(loadJSON(ttsSettingsPath));
+let ttsSettings = normaliseTTSSettings(
+    loadJSON(ttsSettingsPath)
+);
 
-// Windows OneCore TTS bridge - @imjonesauthor
+// =====================================================
+// WINDOWS ONECORE TTS BRIDGE
+// =====================================================
+
 let windowsTTSModule = null;
 let windowsTTSLoadError = null;
+
 let ttsQueue = Promise.resolve();
+let ttsQueueLength = 0;
 
 async function getWindowsTTS() {
     if (windowsTTSModule) return windowsTTSModule;
-    if (windowsTTSLoadError) throw windowsTTSLoadError;
+
+    if (windowsTTSLoadError) {
+        throw windowsTTSLoadError;
+    }
 
     try {
-        // Dynamic import allows this CommonJS server.js to load the ESM package.
         windowsTTSModule = await import('@echogarden/windows-media-tts');
-        if (typeof windowsTTSModule.getVoiceList !== 'function' ||
-            typeof windowsTTSModule.synthesize !== 'function') {
-            throw new Error('Windows Media TTS package did not expose its expected API.');
+
+        if (
+            typeof windowsTTSModule.getVoiceList !== 'function' ||
+            typeof windowsTTSModule.synthesize !== 'function'
+        ) {
+            throw new Error(
+                'Windows Media TTS package did not expose its expected API.'
+            );
         }
+
         return windowsTTSModule;
+
     } catch (error) {
         windowsTTSLoadError = error;
         throw error;
@@ -115,6 +210,7 @@ async function getWindowsTTS() {
 
 async function getWindowsVoiceList() {
     const tts = await getWindowsTTS();
+
     return tts.getVoiceList().map(voice => ({
         name: voice.displayName || voice.name || voice.description || voice.id,
         language: voice.language || '',
@@ -125,45 +221,81 @@ async function getWindowsVoiceList() {
 
 function resolveTTSVoice(requestedVoice, voices) {
     if (!requestedVoice) return undefined;
+
     const wanted = String(requestedVoice).toLowerCase();
+
     const match = voices.find(voice =>
         voice.name.toLowerCase() === wanted ||
         voice.description.toLowerCase() === wanted ||
         voice.id.toLowerCase() === wanted
     );
+
     return match ? match.name : requestedVoice;
 }
 
-function queueWindowsSpeech({ text, voice, rate, pitch, volume, targetSocketId, username }) {
-    const cleanText = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 250);
+function queueWindowsSpeech({
+    text,
+    voice,
+    rate,
+    pitch,
+    volume,
+    targetSocketId,
+    username
+}) {
+    const cleanText = String(text || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 250);
+
     if (!cleanText) return Promise.resolve();
 
-    // Keep the queue bounded so a fast chat cannot build an unlimited backlog.
     if (ttsQueueLength >= 12) {
-        console.warn('[StreamFX TTS] Speech queue full; dropping newest item.');
+        console.warn(
+            '[StreamFX TTS] Speech queue full; dropping newest item.'
+        );
+
         return Promise.resolve();
     }
 
     ttsQueueLength += 1;
+
     ttsQueue = ttsQueue.then(async () => {
         try {
             const tts = await getWindowsTTS();
             const voices = await getWindowsVoiceList();
+
             const selectedVoice = resolveTTSVoice(voice, voices);
-            const result = tts.synthesize(cleanText, {
+
+            const result = await tts.synthesize(cleanText, {
                 ...(selectedVoice ? { voiceName: selectedVoice } : {}),
-                speakingRate: Math.max(0.5, Math.min(2, Number(rate) || 1)),
-                audioPitch: Math.max(0, Math.min(2, Number(pitch) || 1)),
+
+                speakingRate: Math.max(
+                    0.5,
+                    Math.min(2, Number(rate) || 1)
+                ),
+
+                audioPitch: Math.max(
+                    0,
+                    Math.min(2, Number(pitch) || 1)
+                ),
+
                 enableSsml: false
             });
 
             if (!result || !result.audioData) {
-                throw new Error('Windows speech engine returned no audio data.');
+                throw new Error(
+                    'Windows speech engine returned no audio data.'
+                );
             }
 
             const payload = {
                 audio: Buffer.from(result.audioData).toString('base64'),
-                volume: Math.max(0, Math.min(1, Number(volume ?? 1))),
+
+                volume: Math.max(
+                    0,
+                    Math.min(1, Number(volume ?? 1))
+                ),
+
                 username: String(username || '').slice(0, 80)
             };
 
@@ -172,25 +304,39 @@ function queueWindowsSpeech({ text, voice, rate, pitch, volume, targetSocketId, 
             } else {
                 io.emit('tts_audio', payload);
             }
+
         } catch (error) {
-            console.error('[StreamFX TTS] Synthesis failed:', error.message);
-            const payload = { message: error.message || 'Windows TTS synthesis failed.' };
+            console.error(
+                '[StreamFX TTS] Synthesis failed:',
+                error.message
+            );
+
+            const payload = {
+                message: error.message ||
+                    'Windows TTS synthesis failed.'
+            };
+
             if (targetSocketId) {
                 io.to(targetSocketId).emit('tts_error', payload);
             } else {
                 io.emit('tts_error', payload);
             }
+
         } finally {
             ttsQueueLength = Math.max(0, ttsQueueLength - 1);
         }
+
     }).catch(error => {
-        console.error('[StreamFX TTS] Queue error:', error.message);
+        console.error(
+            '[StreamFX TTS] Queue error:',
+            error.message
+        );
+
         ttsQueueLength = Math.max(0, ttsQueueLength - 1);
     });
 
     return ttsQueue;
 }
-let ttsQueueLength = 0;
 
 function speakTikTokComment(username, comment) {
     if (!ttsSettings.enabled) return;
@@ -214,12 +360,15 @@ function speakTikTokComment(username, comment) {
     });
 }
 
+// =====================================================
+// USER LIST HELPER
+// =====================================================
 
-// User list helper
 const addAndSortUser = (username) => {
     if (!username) return;
 
     const cleanUser = username.trim();
+
     let users = [];
 
     if (fs.existsSync(joinedUsersPath)) {
@@ -229,20 +378,32 @@ const addAndSortUser = (username) => {
             .filter(Boolean);
     }
 
-    if (!users.map(u => u.toLowerCase()).includes(cleanUser.toLowerCase())) {
+    if (
+        !users.map(u => u.toLowerCase())
+            .includes(cleanUser.toLowerCase())
+    ) {
         users.push(cleanUser);
+
         users.sort((a, b) => a.localeCompare(b, undefined, {
             sensitivity: 'accent'
         }));
-        fs.writeFileSync(joinedUsersPath, users.join('\n') + '\n');
+
+        fs.writeFileSync(
+            joinedUsersPath,
+            users.join('\n') + '\n'
+        );
     }
 };
 
-// Gift list helper
+// =====================================================
+// GIFT LIST HELPER
+// =====================================================
+
 const addAndSortGift = (giftName) => {
     if (!giftName) return;
 
     const cleanGift = giftName.trim();
+
     let gifts = [];
 
     if (fs.existsSync(giftsTxtPath)) {
@@ -252,232 +413,580 @@ const addAndSortGift = (giftName) => {
             .filter(Boolean);
     }
 
-    if (!gifts.map(g => g.toLowerCase()).includes(cleanGift.toLowerCase())) {
+    if (
+        !gifts.map(g => g.toLowerCase())
+            .includes(cleanGift.toLowerCase())
+    ) {
         gifts.push(cleanGift);
+
         gifts.sort((a, b) => a.localeCompare(b, undefined, {
             sensitivity: 'accent'
         }));
-        fs.writeFileSync(giftsTxtPath, gifts.join('\n') + '\n');
+
+        fs.writeFileSync(
+            giftsTxtPath,
+            gifts.join('\n') + '\n'
+        );
     }
 };
 
-let tiktokConnection = null;
+// =====================================================
+// TIKTOK DIRECT LIVE CONNECTOR
+// =====================================================
 
-// Socket connections
+let tiktokFiber = null;
+let tiktokActiveUsername = null;
+let tikLiveLoadPromise = null;
+
+let TikLiveConnection = null;
+let TikLiveEffect = null;
+let TikLiveStream = null;
+let TikLiveFiber = null;
+
+async function loadTikLiveConnector() {
+    if (TikLiveConnection) return;
+
+    if (!tikLiveLoadPromise) {
+        tikLiveLoadPromise = (async () => {
+            const [connector, effectModule] = await Promise.all([
+                import('tiklive/core'),
+                import('effect')
+            ]);
+
+            if (
+                typeof connector.LiveConnection?.events !== 'function'
+            ) {
+                throw new Error(
+                    'TikLive connection API is unavailable.'
+                );
+            }
+
+            if (
+                !effectModule.Effect ||
+                !effectModule.Stream ||
+                !effectModule.Fiber
+            ) {
+                throw new Error(
+                    'TikLive Effect dependencies are unavailable.'
+                );
+            }
+
+            TikLiveConnection = connector.LiveConnection;
+            TikLiveEffect = effectModule.Effect;
+            TikLiveStream = effectModule.Stream;
+            TikLiveFiber = effectModule.Fiber;
+
+        })().catch(error => {
+            tikLiveLoadPromise = null;
+            throw error;
+        });
+    }
+
+    await tikLiveLoadPromise;
+}
+
+// =====================================================
+// TIKTOK USER DETAILS
+// =====================================================
+
+function getTikLiveUserDetails(event) {
+    const user = event?.user || {};
+
+    return {
+        username: String(
+            user.uniqueId ||
+            user.nickname ||
+            'viewer'
+        ).slice(0, 80),
+
+        avatar: String(
+            user.profilePictureUrl ||
+            user.avatar ||
+            ''
+        )
+    };
+}
+
+// =====================================================
+// SOCKET CONNECTIONS
+// =====================================================
+
 io.on('connection', (socket) => {
+
+    console.log('[Socket] Dashboard connected:', socket.id);
+
+    socket.on('disconnect', () => {
+        console.log('[Socket] Dashboard disconnected:', socket.id);
+    });
+
+    // USER BINDINGS
     socket.on('SYNC_USER_BINDINGS', (data) => {
         if (!data || typeof data !== 'object') return;
+
         userBindings = data;
-        fs.writeFileSync(userBindingsPath, JSON.stringify(data, null, 2));
+
+        fs.writeFileSync(
+            userBindingsPath,
+            JSON.stringify(data, null, 2)
+        );
     });
 
+    // GIFT BINDINGS
     socket.on('SYNC_GIFT_BINDINGS', (data) => {
         if (!data || typeof data !== 'object') return;
+
         giftBindings = data;
-        fs.writeFileSync(giftBindingsPath, JSON.stringify(data, null, 2));
+
+        fs.writeFileSync(
+            giftBindingsPath,
+            JSON.stringify(data, null, 2)
+        );
     });
 
+    // USER IMAGES
     socket.on('SYNC_USER_IMAGES', (data) => {
         if (!data || typeof data !== 'object') return;
+
         userImages = data;
-        fs.writeFileSync(userImagesPath, JSON.stringify(data, null, 2));
+
+        fs.writeFileSync(
+            userImagesPath,
+            JSON.stringify(data, null, 2)
+        );
     });
 
+    // GIFT IMAGES
     socket.on('SYNC_GIFT_IMAGES', (data) => {
         if (!data || typeof data !== 'object') return;
+
         giftImages = data;
-        fs.writeFileSync(giftImagesPath, JSON.stringify(data, null, 2));
+
+        fs.writeFileSync(
+            giftImagesPath,
+            JSON.stringify(data, null, 2)
+        );
     });
 
+    // DEFAULT SETTINGS
     socket.on('SYNC_DEFAULT_SETTINGS', (data) => {
         if (!data || typeof data !== 'object') return;
+
         defaultSettings = data;
-        fs.writeFileSync(defaultSettingsPath, JSON.stringify(data, null, 2));
+
+        fs.writeFileSync(
+            defaultSettingsPath,
+            JSON.stringify(data, null, 2)
+        );
     });
 
-    socket.on('nuance_approve_comment', (data) => {
-        if (!data || typeof data.comment !== 'string') return;
-
-        io.emit('nuance_approved_comment', {
-            username: String(data.username || 'viewer').slice(0, 80),
-            comment: data.comment.trim().slice(0, 500)
-        });
-    });
-
+    // ALERTS
     socket.on('trigger_alert', (data) => {
         io.emit('trigger_alert', data);
     });
 
+    // TTS PREVIEW
     socket.on('tts_preview', (data) => {
         if (!data || typeof data.text !== 'string') return;
-        const requestedVoice = typeof data.voice === 'string' ? data.voice : '';
+
+        const requestedVoice = typeof data.voice === 'string'
+            ? data.voice
+            : '';
+
         queueWindowsSpeech({
             text: data.text,
+
             voice: requestedVoice || ttsSettings.defaultVoice,
+
             rate: ttsSettings.rate,
             pitch: ttsSettings.pitch,
             volume: ttsSettings.volume,
+
             targetSocketId: socket.id,
             username: 'Preview'
         });
     });
 
+    // =================================================
+    // CONNECT TO TIKTOK LIVE
+    // =================================================
+
     socket.on('CONNECT_TIKTOK', async (username) => {
-        if (tiktokConnection) {
+
+        // Stop any previous connection
+        if (tiktokFiber && TikLiveEffect && TikLiveFiber) {
+            const previousFiber = tiktokFiber;
+
+            tiktokFiber = null;
+            tiktokActiveUsername = null;
+
             try {
-                tiktokConnection.removeAllListeners();
-                await tiktokConnection.disconnect();
-            } catch (e) {
-                console.log("Cleanup error:", e);
+                await TikLiveEffect.runPromise(
+                    TikLiveFiber.interrupt(previousFiber)
+                );
+
+            } catch (error) {
+                console.log(
+                    '[TikTok] Previous connection stopped.'
+                );
             }
         }
 
         try {
-            tiktokConnection = new WebcastPushConnection(username);
-            await tiktokConnection.connect();
+            if (!username || typeof username !== 'string') {
+                throw new Error('Enter a valid TikTok username.');
+            }
 
-            io.emit('status_update', 'Connected to @' + username);
+            const cleanUsername = username.trim().replace(/^@/, '');
 
-            // TikTok comments: NuanceLabs and native TTS
-            tiktokConnection.on('chat', (d) => {
-                const comment = String(d.comment || d.text || '').trim();
-                if (!comment) return;
+            if (!cleanUsername) {
+                throw new Error('Enter a valid TikTok username.');
+            }
 
-                const chatData = {
-                    username: String(d.uniqueId || d.nickname || 'viewer').slice(0, 80),
-                    comment: comment.slice(0, 500)
-                };
+            await loadTikLiveConnector();
 
-                io.emit('tiktok_chat', chatData);
+            tiktokActiveUsername = cleanUsername;
 
-                io.emit('tts_chat', {
-                    username: chatData.username,
-                    comment: comment.slice(0, 250)
-                });
+            io.emit(
+                'status_update',
+                'Connecting to @' + cleanUsername
+            );
 
-                // Speak comments using the selected Windows OneCore voice.
-                speakTikTokComment(chatData.username, comment.slice(0, 250));
-            });
+            console.log(
+                '[TikTok] Starting direct connection to @' + cleanUsername
+            );
 
-            // Gifts
-            tiktokConnection.on('gift', (d) => {
-                const giftName = d.giftName;
-                const user = d.uniqueId;
-                const avatar = d.profilePictureUrl || '';
+            let hasReportedConnected = false;
 
-                addAndSortGift(giftName);
+            function handleTikLiveEvent(d) {
+                if (!d || !d.type) return;
 
-                const soundFile = giftBindings[giftName];
-                const imageUrl = giftImages[giftName] || avatar || '';
+                if (!hasReportedConnected) {
+                    hasReportedConnected = true;
 
-                io.emit('gift', {
-                    giftName,
-                    username: user,
-                    avatar
-                });
+                    io.emit(
+                        'status_update',
+                        'Connected to @' + cleanUsername
+                    );
 
-                io.emit('trigger_alert', {
-                    username: user,
-                    text: `Sent ${giftName}!`,
-                    imageUrl,
-                    soundUrl: soundFile
-                        ? (soundFile.startsWith('http') || soundFile.startsWith('./')
-                            ? soundFile
-                            : `./gift_sounds/${soundFile}`)
-                        : null
-                });
-            });
-
-            // Follows
-            tiktokConnection.on('follow', (d) => {
-                const user = d.uniqueId;
-                const avatar = d.profilePictureUrl || '';
-                const soundFile = defaultSettings.defaultFollowSound || '';
-
-                let imageUrl = defaultSettings.defaultImageUrl;
-
-                if (!imageUrl || imageUrl === 'USE_AVATAR') {
-                    imageUrl = avatar;
+                    console.log(
+                        '[TikTok] Receiving LIVE events from @' + cleanUsername
+                    );
                 }
 
-                io.emit('follow', { username: user, avatar });
+                const user = getTikLiveUserDetails(d);
+                const eventUsername = user.username;
+                const avatar = user.avatar;
 
-                io.emit('trigger_alert', {
-                    username: user,
-                    text: 'Followed the stream!',
-                    imageUrl,
-                    soundUrl: soundFile
-                        ? (soundFile.startsWith('http') || soundFile.startsWith('./')
-                            ? soundFile
-                            : `./sounds/${soundFile}`)
-                        : null
-                });
-            });
+                // CHAT COMMENTS
+                if (d.type === 'chat') {
+                    const comment = String(
+                        d.comment ||
+                        d.message ||
+                        d.text ||
+                        ''
+                    ).trim();
 
-            // New members
-            tiktokConnection.on('member', (d) => {
-                const user = d.uniqueId;
-                const avatar = d.profilePictureUrl || '';
+                    if (!comment) return;
 
-                addAndSortUser(user);
-                io.emit('member_join', { username: user, avatar });
+                    const chatData = {
+                        username: eventUsername,
+                        comment: comment.slice(0, 500),
+                        avatar
+                    };
 
-                const lowerUser = user.toLowerCase();
-                const soundFile = userBindings[lowerUser] ||
-                    defaultSettings.defaultSound || '';
+                    console.log(
+                        `[TikTok Chat] @${eventUsername}: ${comment}`
+                    );
 
-                let imageUrl = userImages[lowerUser];
+                    io.emit('tiktok_chat', chatData);
 
-                if (!imageUrl) {
-                    imageUrl = defaultSettings.defaultImageUrl;
+                    io.emit('tts_chat', {
+                        username: eventUsername,
+                        comment: comment.slice(0, 250)
+                    });
+
+                    speakTikTokComment(
+                        eventUsername,
+                        comment.slice(0, 250)
+                    );
+
+                    return;
+                }
+
+                // GIFTS
+                if (d.type === 'gift') {
+                    if (d.streaking === true) return;
+
+                    const giftName = String(
+                        d.giftName ||
+                        (d.giftId ? `Gift ${d.giftId}` : 'Gift')
+                    );
+
+                    addAndSortGift(giftName);
+
+                    const soundFile = giftBindings[giftName];
+
+                    const imageUrl = giftImages[giftName] || avatar || '';
+
+                    io.emit('gift', {
+                        giftName,
+                        username: eventUsername,
+                        avatar
+                    });
+
+                    io.emit('trigger_alert', {
+                        username: eventUsername,
+                        text: `Sent ${giftName}!`,
+                        imageUrl,
+
+                        soundUrl: soundFile
+                            ? (
+                                soundFile.startsWith('http') ||
+                                soundFile.startsWith('./')
+                                    ? soundFile
+                                    : `./gift_sounds/${soundFile}`
+                            )
+                            : null
+                    });
+
+                    return;
+                }
+
+                // FOLLOWS
+                if (d.type === 'follow') {
+                    const soundFile =
+                        defaultSettings.defaultFollowSound || '';
+
+                    let imageUrl = defaultSettings.defaultImageUrl;
+
                     if (!imageUrl || imageUrl === 'USE_AVATAR') {
                         imageUrl = avatar;
                     }
-                }
 
-                if (soundFile || imageUrl) {
+                    io.emit('follow', {
+                        username: eventUsername,
+                        avatar
+                    });
+
                     io.emit('trigger_alert', {
-                        username: user,
-                        text: 'Joined the stream!',
+                        username: eventUsername,
+                        text: 'Followed the stream!',
                         imageUrl,
+
                         soundUrl: soundFile
-                            ? (soundFile.startsWith('http') || soundFile.startsWith('./')
-                                ? soundFile
-                                : `./sounds/${soundFile}`)
+                            ? (
+                                soundFile.startsWith('http') ||
+                                soundFile.startsWith('./')
+                                    ? soundFile
+                                    : `./sounds/${soundFile}`
+                            )
                             : null
                     });
-                }
-            });
 
-        } catch (err) {
-            console.error("TikTok connection error:", err);
-            io.emit('status_update', 'Connection Failed');
-            tiktokConnection = null;
+                    return;
+                }
+
+                // NEW MEMBERS
+                if (d.type === 'join' || d.type === 'member') {
+                    addAndSortUser(eventUsername);
+
+                    io.emit('member_join', {
+                        username: eventUsername,
+                        avatar
+                    });
+
+                    const lowerUser = eventUsername.toLowerCase();
+
+                    const soundFile =
+                        userBindings[lowerUser] ||
+                        defaultSettings.defaultSound ||
+                        '';
+
+                    let imageUrl = userImages[lowerUser];
+
+                    if (!imageUrl) {
+                        imageUrl = defaultSettings.defaultImageUrl;
+
+                        if (!imageUrl || imageUrl === 'USE_AVATAR') {
+                            imageUrl = avatar;
+                        }
+                    }
+
+                    if (soundFile || imageUrl) {
+                        io.emit('trigger_alert', {
+                            username: eventUsername,
+                            text: 'Joined the stream!',
+                            imageUrl,
+
+                            soundUrl: soundFile
+                                ? (
+                                    soundFile.startsWith('http') ||
+                                    soundFile.startsWith('./')
+                                        ? soundFile
+                                        : `./sounds/${soundFile}`
+                                )
+                                : null
+                        });
+                    }
+
+                    return;
+                }
+
+                // LIKES
+                if (d.type === 'like') {
+                    io.emit('tiktok_like', {
+                        username: eventUsername,
+                        likeCount: Number(d.likeCount || 0),
+
+                        totalLikeCount: Number(
+                            d.totalLikeCount || d.totalLikes || 0
+                        )
+                    });
+
+                    return;
+                }
+
+                // VIEWER COUNT AND RANKING
+                if (d.type === 'viewers') {
+                    io.emit('tiktok_viewers', {
+                        viewerCount: Number(d.viewerCount || 0),
+                        topViewers: d.topViewers || []
+                    });
+
+                    return;
+                }
+
+                // CHAT DELETION
+                if (d.type === 'chatDelete') {
+                    io.emit('tiktok_chat_delete', {
+                        msgIds: d.msgIds || [],
+                        userIds: d.userIds || []
+                    });
+
+                    return;
+                }
+
+                // STREAM ENDED
+                if (d.type === 'streamEnd') {
+                    io.emit(
+                        'status_update',
+                        'TikTok LIVE has ended.'
+                    );
+
+                    console.log(
+                        '[TikTok] LIVE ended for @' + cleanUsername
+                    );
+                }
+            }
+
+            // CREATE EVENT STREAM
+            const program = TikLiveConnection.events(
+                cleanUsername,
+                { reconnect: true }
+            ).pipe(
+                TikLiveStream.runForEach(event =>
+                    TikLiveEffect.sync(() => {
+                        if (tiktokActiveUsername !== cleanUsername) return;
+
+                        handleTikLiveEvent(event);
+                    })
+                ),
+
+                TikLiveEffect.provide(
+                    TikLiveConnection.layer()
+                ),
+
+                // EFFECT ERROR HANDLING
+                TikLiveEffect.catch(error =>
+                    TikLiveEffect.sync(() => {
+                        if (tiktokActiveUsername !== cleanUsername) return;
+
+                        const errorMessage =
+                            error?.message ||
+                            error?._tag ||
+                            'Unknown TikTok connection error';
+
+                        console.error(
+                            '[TikTok] Connection error:',
+                            error
+                        );
+
+                        io.emit(
+                            'status_update',
+                            'Connection Failed: ' + errorMessage
+                        );
+
+                        console.log(
+                            '[TikTok] Connection stopped for @' + cleanUsername
+                        );
+
+                        tiktokFiber = null;
+                    })
+                )
+            );
+
+            // START CONNECTION
+            tiktokFiber = TikLiveEffect.runFork(program);
+
+            console.log(
+                '[TikTok] Connection process started for @' + cleanUsername
+            );
+
+        } catch (error) {
+            console.error('[TikTok] Setup error:', error);
+
+            tiktokFiber = null;
+            tiktokActiveUsername = null;
+
+            io.emit(
+                'status_update',
+                'Connection Failed: ' +
+                (error.message || 'Unknown error')
+            );
         }
     });
 
-    socket.on('DISCONNECT_TIKTOK', async () => {
-        if (tiktokConnection) {
-            try {
-                tiktokConnection.removeAllListeners();
-                await tiktokConnection.disconnect();
-            } catch (e) {
-                console.log("Disconnect error:", e);
-            }
+    // =================================================
+    // DISCONNECT TIKTOK
+    // =================================================
 
-            tiktokConnection = null;
-            io.emit('status_update', 'Disconnected');
+    socket.on('DISCONNECT_TIKTOK', async () => {
+        const activeFiber = tiktokFiber;
+
+        tiktokFiber = null;
+        tiktokActiveUsername = null;
+
+        if (activeFiber && TikLiveEffect && TikLiveFiber) {
+            try {
+                await TikLiveEffect.runPromise(
+                    TikLiveFiber.interrupt(activeFiber)
+                );
+
+            } catch (error) {
+                console.log(
+                    '[TikTok] Disconnect:',
+                    error.message
+                );
+            }
         }
+
+        io.emit('status_update', 'Disconnected');
+
+        console.log('[TikTok] Disconnected.');
     });
 });
 
-// GitHub Auto-Sync API
+// =====================================================
+// GITHUB AUTO-SYNC API
+// =====================================================
+
 app.post('/git-sync', (req, res) => {
     const timestamp = new Date().toISOString()
         .replace('T', ' ')
         .substring(0, 19);
 
-    const cmd = `git add . && git commit -m "Auto-sync StreamFX Live (${timestamp})" || true; git push origin main`;
+    const cmd =
+        `git add . && git commit -m "Auto-sync StreamFX Live (${timestamp})" || true; git push origin main`;
 
     exec(cmd, { cwd: __dirname }, (error, stdout, stderr) => {
         if (error && !stdout.includes('nothing to commit')) {
@@ -494,137 +1003,28 @@ app.post('/git-sync', (req, res) => {
     });
 });
 
-// NuanceLabs add-on
-const allowedNuancePersonas = new Set(["sam", "sonia", "mira"]);
-const allowedCommentModes = new Set(["all", "selected", "interactive"]);
+// =====================================================
+// NATIVE STREAMFX TTS VOICE DISCOVERY AND SETTINGS API
+// =====================================================
 
-app.get("/api/nuance-settings", (req, res) => {
-    res.json({
-        configured: Boolean(nuanceSettings.apiKey),
-        commentMode: allowedCommentModes.has(nuanceSettings.commentMode)
-            ? nuanceSettings.commentMode : "all",
-        persona: allowedNuancePersonas.has(nuanceSettings.persona)
-            ? nuanceSettings.persona : "sam",
-        expressiveness: Number.isFinite(Number(nuanceSettings.expressiveness))
-            ? Math.max(0, Math.min(2, Number(nuanceSettings.expressiveness)))
-            : 1,
-        maxQueue: Number.isFinite(Number(nuanceSettings.maxQueue))
-            ? Math.max(1, Math.min(50, Number(nuanceSettings.maxQueue)))
-            : 15
-    });
-});
-
-app.post("/api/nuance-settings", (req, res) => {
-    const body = req.body || {};
-    const next = { ...nuanceSettings };
-
-    if (typeof body.apiKey === "string" && body.apiKey.trim()) {
-        next.apiKey = body.apiKey.trim();
-    }
-
-    if (body.clearApiKey === true) next.apiKey = "";
-    if (allowedCommentModes.has(body.commentMode)) next.commentMode = body.commentMode;
-    if (allowedNuancePersonas.has(body.persona)) next.persona = body.persona;
-
-    if (body.expressiveness !== undefined) {
-        const value = Number(body.expressiveness);
-        if (Number.isFinite(value)) {
-            next.expressiveness = Math.max(0, Math.min(2, value));
-        }
-    }
-
-    if (body.maxQueue !== undefined) {
-        const value = Number(body.maxQueue);
-        if (Number.isFinite(value)) {
-            next.maxQueue = Math.max(1, Math.min(50, Math.round(value)));
-        }
-    }
-
-    nuanceSettings = next;
-    fs.writeFileSync(nuanceSettingsPath, JSON.stringify(nuanceSettings, null, 2), {
-        mode: 0o600
-    });
-
-    res.json({
-        success: true,
-        configured: Boolean(nuanceSettings.apiKey)
-    });
-});
-
-app.post("/api/nuance-token", async (req, res) => {
-    if (!nuanceSettings.apiKey) {
-        return res.status(400).json({
-            error: "Add your NuanceLabs API key in the Nuance AI settings first."
-        });
-    }
-
-    const persona = allowedNuancePersonas.has(req.body && req.body.persona)
-        ? req.body.persona
-        : (allowedNuancePersonas.has(nuanceSettings.persona)
-            ? nuanceSettings.persona
-            : "sam");
-
-    const expressiveness = Number.isFinite(Number(nuanceSettings.expressiveness))
-        ? Math.max(0, Math.min(2, Number(nuanceSettings.expressiveness)))
-        : 1;
-
-    try {
-        const response = await fetch("https://api.nuancelabs.ai/session-tokens", {
-            method: "POST",
-            headers: {
-                "Authorization": "Bearer " + nuanceSettings.apiKey,
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                interface: "nuance_live",
-                personality: {
-                    persona_id: persona,
-                    system_prompt: "You are the friendly, quick-witted AI co-host for a TikTok livestream. Speak naturally and clearly, keep replies concise, and never claim to be human. You are reading viewer comments supplied by StreamFX."
-                },
-                interface_setup: {
-                    video: { input: { camera: false } },
-                    runtime_tools: { end_call: false }
-                },
-                expressiveness,
-                end_user_id: "streamfx-local"
-            })
-        });
-
-        const data = await response.json().catch(() => ({}));
-
-        if (!response.ok) {
-            return res.status(response.status).json({
-                error: data.detail || data.message ||
-                    "NuanceLabs rejected the session request.",
-                code: data.code || null
-            });
-        }
-
-        if (!data.token) {
-            return res.status(502).json({
-                error: "NuanceLabs did not return a session token."
-            });
-        }
-
-        res.json({ token: data.token, warnings: data.warnings || [] });
-
-    } catch (error) {
-        res.status(502).json({
-            error: "Could not reach NuanceLabs: " + error.message
-        });
-    }
-});
-
-// Native StreamFX TTS voice discovery and settings API
 app.get("/api/tts-voices", async (req, res) => {
     try {
         const voices = await getWindowsVoiceList();
-        res.json({ success: true, voices });
+
+        res.json({
+            success: true,
+            voices
+        });
+
     } catch (error) {
         res.status(503).json({
             success: false,
-            error: error.message || 'Windows OneCore TTS is unavailable.',
-            installCommand: 'npm install @echogarden/window-media-tts'
+
+            error: error.message ||
+                'Windows OneCore TTS is unavailable.',
+
+            installCommand:
+                'npm install @echogarden/windows-media-tts'
         });
     }
 });
@@ -644,10 +1044,18 @@ app.post("/api/tts-settings", (req, res) => {
         );
 
         io.emit("tts_settings_updated", ttsSettings);
-        res.json({ success: true, settings: ttsSettings });
+
+        res.json({
+            success: true,
+            settings: ttsSettings
+        });
 
     } catch (error) {
-        console.error("TTS settings save failed:", error);
+        console.error(
+            "[StreamFX] TTS settings save failed:",
+            error
+        );
+
         res.status(500).json({
             success: false,
             error: "Could not save TTS settings."
@@ -655,52 +1063,96 @@ app.post("/api/tts-settings", (req, res) => {
     }
 });
 
-// Existing APIs
-app.get('/get-user-bindings', (req, res) => res.json(userBindings));
-app.get('/get-gift-bindings', (req, res) => res.json(giftBindings));
-app.get('/get-user-images', (req, res) => res.json(userImages));
-app.get('/get-gift-images', (req, res) => res.json(giftImages));
-app.get('/get-default-settings', (req, res) => res.json(defaultSettings));
+// =====================================================
+// EXISTING APIs
+// =====================================================
 
-// Recursive GitHub repository traversal
+app.get('/get-user-bindings', (req, res) => {
+    res.json(userBindings);
+});
+
+app.get('/get-gift-bindings', (req, res) => {
+    res.json(giftBindings);
+});
+
+app.get('/get-user-images', (req, res) => {
+    res.json(userImages);
+});
+
+app.get('/get-gift-images', (req, res) => {
+    res.json(giftImages);
+});
+
+app.get('/get-default-settings', (req, res) => {
+    res.json(defaultSettings);
+});
+
+// =====================================================
+// GITHUB REPOSITORY ASSET FETCHING
+// =====================================================
+
 async function fetchGitHubRepoAssets(dirPath = '', extensions) {
     let results = [];
 
     try {
         const response = await fetch(
             `https://api.github.com/repos/ianjonesauthor/StreamFX/contents/${dirPath}`,
-            { headers: { 'User-Agent': 'StreamFX-Live-App' } }
+            {
+                headers: {
+                    'User-Agent': 'StreamFX-Live-App'
+                },
+
+                signal: AbortSignal.timeout(15000)
+            }
         );
 
-        if (response.ok) {
-            const items = await response.json();
+        if (!response.ok) {
+            console.warn(
+                `[GitHub] Asset request failed (${response.status}): ${dirPath}`
+            );
 
-            if (Array.isArray(items)) {
-                for (const item of items) {
-                    if (item.type === 'file' && extensions.test(item.name)) {
-                        results.push({
-                            name: item.name,
-                            path: item.path,
-                            download_url: item.download_url
-                        });
-                    } else if (item.type === 'dir') {
-                        const subItems = await fetchGitHubRepoAssets(
-                            item.path,
-                            extensions
-                        );
-                        results = results.concat(subItems);
-                    }
+            return results;
+        }
+
+        const items = await response.json();
+
+        if (Array.isArray(items)) {
+            for (const item of items) {
+                if (
+                    item.type === 'file' &&
+                    extensions.test(item.name)
+                ) {
+                    results.push({
+                        name: item.name,
+                        path: item.path,
+                        download_url: item.download_url
+                    });
+
+                } else if (item.type === 'dir') {
+                    const subItems = await fetchGitHubRepoAssets(
+                        item.path,
+                        extensions
+                    );
+
+                    results = results.concat(subItems);
                 }
             }
         }
-    } catch (e) {
-        console.log(`GitHub API traversal error for ${dirPath}:`, e.message);
+
+    } catch (error) {
+        console.log(
+            `[GitHub] Repository traversal error for ${dirPath}:`,
+            error.message
+        );
     }
 
     return results;
 }
 
-// Recursive local directory traversal
+// =====================================================
+// LOCAL DIRECTORY TRAVERSAL
+// =====================================================
+
 function getLocalRepoAssets(dir, extensions, baseDir = dir) {
     let results = [];
 
@@ -714,100 +1166,159 @@ function getLocalRepoAssets(dir, extensions, baseDir = dir) {
             const stat = fs.statSync(filePath);
 
             if (stat && stat.isDirectory()) {
+                if (
+                    file === 'node_modules' ||
+                    file === '.git'
+                ) {
+                    return;
+                }
+
                 results = results.concat(
-                    getLocalRepoAssets(filePath, extensions, baseDir)
+                    getLocalRepoAssets(
+                        filePath,
+                        extensions,
+                        baseDir
+                    )
                 );
+
             } else if (extensions.test(file)) {
-                const relativePath = path.relative(baseDir, filePath)
-                    .replace(/\\/g, '/');
+                const relativePath = path.relative(
+                    baseDir,
+                    filePath
+                ).replace(/\\/g, '/');
 
                 if (!relativePath.startsWith('node_modules')) {
-                    results.push({ name: file, relativePath });
+                    results.push({
+                        name: file,
+                        relativePath
+                    });
                 }
             }
         });
 
-    } catch (e) {
-        console.log("Local directory scan error:", e.message);
+    } catch (error) {
+        console.log(
+            '[StreamFX] Local directory scan error:',
+            error.message
+        );
     }
 
     return results;
 }
 
-// Overlay and gift images
+// =====================================================
+// OVERLAY AND GIFT IMAGES
+// =====================================================
+
 app.get('/get-overlay-images', async (req, res) => {
     let imageList = [];
+
     const extRegex = /\.(png|jpg|jpeg|gif|webp)$/i;
 
     try {
-        const ghImages = await fetchGitHubRepoAssets('', extRegex);
+        const ghImages = await fetchGitHubRepoAssets(
+            '',
+            extRegex
+        );
 
         if (ghImages.length > 0) {
             imageList = ghImages.map(img => ({
                 label: img.path,
-                url: `https://raw.githubusercontent.com/ianjonesauthor/StreamFX/main/${img.path}`
+
+                url:
+                    `https://raw.githubusercontent.com/ianjonesauthor/StreamFX/main/${img.path}`
             }));
         }
 
-    } catch (e) {
-        console.log("GitHub API image fetch fallback triggered:", e.message);
+    } catch (error) {
+        console.log(
+            '[GitHub] Image fetch fallback:',
+            error.message
+        );
     }
 
     if (imageList.length === 0) {
-        const localFiles = getLocalRepoAssets(__dirname, extRegex);
+        const localFiles = getLocalRepoAssets(
+            __dirname,
+            extRegex
+        );
 
-        imageList = localFiles.map(f => ({
-            label: f.relativePath,
-            url: `./${f.relativePath}`
+        imageList = localFiles.map(file => ({
+            label: file.relativePath,
+            url: `./${file.relativePath}`
         }));
     }
 
-    imageList.sort((a, b) => a.label.localeCompare(b.label, undefined, {
-        sensitivity: 'accent'
-    }));
+    imageList.sort((a, b) =>
+        a.label.localeCompare(b.label, undefined, {
+            sensitivity: 'accent'
+        })
+    );
 
     res.json(imageList);
 });
 
-// Audio API helper
+// =====================================================
+// AUDIO API HELPER
+// =====================================================
+
 async function handleAudioFetch(req, res, targetFolder) {
     let audioList = [];
+
     const extRegex = /\.(mp3|m4a)$/i;
 
     try {
-        const ghAudio = await fetchGitHubRepoAssets(targetFolder, extRegex);
+        const ghAudio = await fetchGitHubRepoAssets(
+            targetFolder,
+            extRegex
+        );
 
         if (ghAudio.length > 0) {
-            audioList = ghAudio.map(a => ({
-                label: a.path,
-                url: `https://raw.githubusercontent.com/ianjonesauthor/StreamFX/main/${a.path}`
+            audioList = ghAudio.map(audio => ({
+                label: audio.path,
+
+                url:
+                    `https://raw.githubusercontent.com/ianjonesauthor/StreamFX/main/${audio.path}`
             }));
         }
 
-    } catch (e) {
-        console.log(`GitHub API audio fetch fallback for ${targetFolder}:`, e.message);
+    } catch (error) {
+        console.log(
+            `[GitHub] Audio fetch fallback for ${targetFolder}:`,
+            error.message
+        );
     }
 
     if (audioList.length === 0) {
-        const localDir = path.join(__dirname, targetFolder);
+        const localDir = path.join(
+            __dirname,
+            targetFolder
+        );
+
         const localFiles = getLocalRepoAssets(
             localDir,
             extRegex,
-            path.join(__dirname)
+            __dirname
         );
 
-        audioList = localFiles.map(f => ({
-            label: f.relativePath,
-            url: `./${f.relativePath}`
+        audioList = localFiles.map(file => ({
+            label: file.relativePath,
+            url: `./${file.relativePath}`
         }));
     }
 
-    audioList.sort((a, b) => a.label.localeCompare(b.label, undefined, {
-        sensitivity: 'accent'
-    }));
+    audioList.sort((a, b) =>
+        a.label.localeCompare(b.label, undefined, {
+            sensitivity: 'accent'
+        })
+    );
 
     res.json(audioList);
 }
+
+// =====================================================
+// SOUND ROUTES
+// =====================================================
 
 app.get('/get-sounds', async (req, res) => {
     await handleAudioFetch(req, res, 'sounds');
@@ -817,34 +1328,124 @@ app.get('/get-gift-sounds', async (req, res) => {
     await handleAudioFetch(req, res, 'gift_sounds');
 });
 
+// =====================================================
+// GIFT NAMES
+// =====================================================
+
 app.get('/get-gift-names', (req, res) => {
-    fs.readFile(giftsTxtPath, 'utf8', (err, data) => {
+    fs.readFile(giftsTxtPath, 'utf8', (error, data) => {
         const gifts = data
-            ? [...new Set(data.split('\n').map(g => g.trim()).filter(Boolean))]
+            ? [
+                ...new Set(
+                    data.split('\n')
+                        .map(g => g.trim())
+                        .filter(Boolean)
+                )
+            ]
             : [];
 
-        gifts.sort((a, b) => a.localeCompare(b, undefined, {
-            sensitivity: 'accent'
-        }));
+        gifts.sort((a, b) =>
+            a.localeCompare(b, undefined, {
+                sensitivity: 'accent'
+            })
+        );
 
         res.json(gifts);
     });
 });
 
+// =====================================================
+// USER CATEGORIES
+// =====================================================
+
 app.get('/get-user-categories', (req, res) => {
-    fs.readFile(joinedUsersPath, 'utf8', (err, data) => {
+    fs.readFile(joinedUsersPath, 'utf8', (error, data) => {
         const users = data
-            ? [...new Set(data.split('\n').map(u => u.trim()).filter(Boolean))]
+            ? [
+                ...new Set(
+                    data.split('\n')
+                        .map(u => u.trim())
+                        .filter(Boolean)
+                )
+            ]
             : [];
 
-        users.sort((a, b) => a.localeCompare(b, undefined, {
-            sensitivity: 'accent'
-        }));
+        users.sort((a, b) =>
+            a.localeCompare(b, undefined, {
+                sensitivity: 'accent'
+            })
+        );
 
-        res.json({ joined: users });
+        res.json({
+            joined: users
+        });
     });
 });
 
-http.listen(3000, () => {
-    console.log('StreamFX Live running on http://localhost:3000');
+// =====================================================
+// SERVER STARTUP AND ERROR HANDLING
+// =====================================================
+
+http.on('error', (error) => {
+    console.error('[StreamFX] HTTP server error:', error);
+
+    if (error.code === 'EADDRINUSE') {
+        console.error(
+            '[StreamFX] Port 3000 is already in use. Close the other server first.'
+        );
+    }
 });
+
+http.listen(3000, '0.0.0.0', () => {
+    console.log('');
+    console.log('===================================================');
+    console.log('             STREAMFX LIVE');
+    console.log('===================================================');
+    console.log('');
+    console.log('Dashboard: http://localhost:3000');
+    console.log('Overlay:   http://localhost:3000/overlay.html');
+    console.log('Nuance:    Standalone static files only');
+    console.log('');
+    console.log('Native Windows TTS: Available');
+    console.log('TikTok LIVE:        Ready to connect');
+    console.log('GitHub assets:      Enabled');
+    console.log('');
+    console.log('StreamFX Live is listening on port 3000.');
+    console.log('Keep this terminal window open.');
+    console.log('===================================================');
+    console.log('');
+});
+
+// =====================================================
+// GRACEFUL SHUTDOWN
+// =====================================================
+
+async function shutdown(signal) {
+    console.log(`\n[StreamFX] ${signal} received. Shutting down...`);
+
+    if (tiktokFiber && TikLiveEffect && TikLiveFiber) {
+        try {
+            await TikLiveEffect.runPromise(
+                TikLiveFiber.interrupt(tiktokFiber)
+            );
+        } catch (error) {
+            console.log(
+                '[TikTok] Shutdown:',
+                error.message
+            );
+        }
+    }
+
+    http.close(() => {
+        console.log('[StreamFX] Server stopped.');
+        process.exit(0);
+    });
+
+    setTimeout(() => {
+        console.error('[StreamFX] Forced shutdown.');
+        process.exit(1);
+    }, 5000).unref();
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
