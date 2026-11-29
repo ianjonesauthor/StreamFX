@@ -1,4 +1,3 @@
-
 const fs = require('fs');
 const express = require('express');
 const app = express();
@@ -90,6 +89,131 @@ function normaliseTTSSettings(data) {
 }
 
 let ttsSettings = normaliseTTSSettings(loadJSON(ttsSettingsPath));
+
+// Windows OneCore TTS bridge - @imjonesauthor
+let windowsTTSModule = null;
+let windowsTTSLoadError = null;
+let ttsQueue = Promise.resolve();
+
+async function getWindowsTTS() {
+    if (windowsTTSModule) return windowsTTSModule;
+    if (windowsTTSLoadError) throw windowsTTSLoadError;
+
+    try {
+        // Dynamic import allows this CommonJS server.js to load the ESM package.
+        windowsTTSModule = await import('@echogarden/windows-media-tts');
+        if (typeof windowsTTSModule.getVoiceList !== 'function' ||
+            typeof windowsTTSModule.synthesize !== 'function') {
+            throw new Error('Windows Media TTS package did not expose its expected API.');
+        }
+        return windowsTTSModule;
+    } catch (error) {
+        windowsTTSLoadError = error;
+        throw error;
+    }
+}
+
+async function getWindowsVoiceList() {
+    const tts = await getWindowsTTS();
+    return tts.getVoiceList().map(voice => ({
+        name: voice.displayName || voice.name || voice.description || voice.id,
+        language: voice.language || '',
+        description: voice.description || '',
+        id: voice.id || ''
+    })).filter(voice => voice.name);
+}
+
+function resolveTTSVoice(requestedVoice, voices) {
+    if (!requestedVoice) return undefined;
+    const wanted = String(requestedVoice).toLowerCase();
+    const match = voices.find(voice =>
+        voice.name.toLowerCase() === wanted ||
+        voice.description.toLowerCase() === wanted ||
+        voice.id.toLowerCase() === wanted
+    );
+    return match ? match.name : requestedVoice;
+}
+
+function queueWindowsSpeech({ text, voice, rate, pitch, volume, targetSocketId, username }) {
+    const cleanText = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 250);
+    if (!cleanText) return Promise.resolve();
+
+    // Keep the queue bounded so a fast chat cannot build an unlimited backlog.
+    if (ttsQueueLength >= 12) {
+        console.warn('[StreamFX TTS] Speech queue full; dropping newest item.');
+        return Promise.resolve();
+    }
+
+    ttsQueueLength += 1;
+    ttsQueue = ttsQueue.then(async () => {
+        try {
+            const tts = await getWindowsTTS();
+            const voices = await getWindowsVoiceList();
+            const selectedVoice = resolveTTSVoice(voice, voices);
+            const result = tts.synthesize(cleanText, {
+                ...(selectedVoice ? { voiceName: selectedVoice } : {}),
+                speakingRate: Math.max(0.5, Math.min(2, Number(rate) || 1)),
+                audioPitch: Math.max(0, Math.min(2, Number(pitch) || 1)),
+                enableSsml: false
+            });
+
+            if (!result || !result.audioData) {
+                throw new Error('Windows speech engine returned no audio data.');
+            }
+
+            const payload = {
+                audio: Buffer.from(result.audioData).toString('base64'),
+                volume: Math.max(0, Math.min(1, Number(volume ?? 1))),
+                username: String(username || '').slice(0, 80)
+            };
+
+            if (targetSocketId) {
+                io.to(targetSocketId).emit('tts_audio', payload);
+            } else {
+                io.emit('tts_audio', payload);
+            }
+        } catch (error) {
+            console.error('[StreamFX TTS] Synthesis failed:', error.message);
+            const payload = { message: error.message || 'Windows TTS synthesis failed.' };
+            if (targetSocketId) {
+                io.to(targetSocketId).emit('tts_error', payload);
+            } else {
+                io.emit('tts_error', payload);
+            }
+        } finally {
+            ttsQueueLength = Math.max(0, ttsQueueLength - 1);
+        }
+    }).catch(error => {
+        console.error('[StreamFX TTS] Queue error:', error.message);
+        ttsQueueLength = Math.max(0, ttsQueueLength - 1);
+    });
+
+    return ttsQueue;
+}
+let ttsQueueLength = 0;
+
+function speakTikTokComment(username, comment) {
+    if (!ttsSettings.enabled) return;
+
+    const key = String(username || '').toLowerCase();
+    const userSettings = ttsSettings.users[key];
+
+    if (userSettings && userSettings.enabled === false) return;
+
+    const selectedVoice = userSettings && userSettings.voice
+        ? userSettings.voice
+        : ttsSettings.defaultVoice;
+
+    queueWindowsSpeech({
+        text: comment,
+        voice: selectedVoice,
+        rate: ttsSettings.rate,
+        pitch: ttsSettings.pitch,
+        volume: ttsSettings.volume,
+        username
+    });
+}
+
 
 // User list helper
 const addAndSortUser = (username) => {
@@ -184,6 +308,20 @@ io.on('connection', (socket) => {
         io.emit('trigger_alert', data);
     });
 
+    socket.on('tts_preview', (data) => {
+        if (!data || typeof data.text !== 'string') return;
+        const requestedVoice = typeof data.voice === 'string' ? data.voice : '';
+        queueWindowsSpeech({
+            text: data.text,
+            voice: requestedVoice || ttsSettings.defaultVoice,
+            rate: ttsSettings.rate,
+            pitch: ttsSettings.pitch,
+            volume: ttsSettings.volume,
+            targetSocketId: socket.id,
+            username: 'Preview'
+        });
+    });
+
     socket.on('CONNECT_TIKTOK', async (username) => {
         if (tiktokConnection) {
             try {
@@ -216,6 +354,9 @@ io.on('connection', (socket) => {
                     username: chatData.username,
                     comment: comment.slice(0, 250)
                 });
+
+                // Speak comments using the selected Windows OneCore voice.
+                speakTikTokComment(chatData.username, comment.slice(0, 250));
             });
 
             // Gifts
@@ -474,7 +615,20 @@ app.post("/api/nuance-token", async (req, res) => {
     }
 });
 
-// Native StreamFX TTS settings API
+// Native StreamFX TTS voice discovery and settings API
+app.get("/api/tts-voices", async (req, res) => {
+    try {
+        const voices = await getWindowsVoiceList();
+        res.json({ success: true, voices });
+    } catch (error) {
+        res.status(503).json({
+            success: false,
+            error: error.message || 'Windows OneCore TTS is unavailable.',
+            installCommand: 'npm install @echogarden/window-media-tts'
+        });
+    }
+});
+
 app.get("/api/tts-settings", (req, res) => {
     res.json(ttsSettings);
 });

@@ -13,10 +13,46 @@ html,body {
     height:100%;
     overflow:hidden;
     background:transparent;
+    font-family:Arial,sans-serif;
+}
+
+#activateAudio {
+    position:fixed;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:rgba(5,8,16,.88);
+    color:white;
+    z-index:10;
+}
+
+#activateAudio button {
+    padding:16px 24px;
+    border:1px solid #fbbf24;
+    border-radius:10px;
+    background:#172554;
+    color:#fbbf24;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+#status {
+    position:fixed;
+    bottom:8px;
+    left:8px;
+    color:#94a3b8;
+    font:11px Arial,sans-serif;
+    opacity:.65;
 }
 </style>
 </head>
 <body>
+
+<div id="activateAudio">
+    <button id="activateButton">ACTIVATE CHAT VOICE</button>
+</div>
+<div id="status">Waiting for audio activation...</div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -36,34 +72,138 @@ let settings = {
 let voiceList = [];
 let speechQueue = [];
 let speaking = false;
+let audioActivated = false;
 
 const MAX_QUEUE = 12;
 
-function refreshVoices() {
-    voiceList = speechSynthesis.getVoices();
+const statusElement = document.getElementById('status');
+const activationPanel = document.getElementById('activateAudio');
+const activationButton = document.getElementById('activateButton');
+
+function setStatus(message) {
+    statusElement.textContent = message;
 }
 
-speechSynthesis.onvoiceschanged = refreshVoices;
-refreshVoices();
+function refreshVoices() {
+    if (!('speechSynthesis' in window)) {
+        setStatus('Speech synthesis unavailable');
+        return;
+    }
 
-async function loadSettings() {
-    try {
-        const response = await fetch('/api/tts-settings');
-        if (response.ok) {
-            settings = await response.json();
-        }
-    } catch (error) {
-        console.error('TTS settings could not be loaded:',error);
+    voiceList = speechSynthesis.getVoices() || [];
+
+    if (voiceList.length) {
+        setStatus('Voice system ready');
     }
 }
 
-socket.on('tts_settings_updated',updated => {
-    settings = updated;
+if ('speechSynthesis' in window) {
+    speechSynthesis.onvoiceschanged = refreshVoices;
+    refreshVoices();
+}
+
+async function loadSettings() {
+    try {
+        const response = await fetch('/api/tts-settings', {
+            cache:'no-store'
+        });
+
+        if (!response.ok) {
+            throw new Error('Settings request failed');
+        }
+
+        const loaded = await response.json();
+
+        settings = {
+            enabled:loaded.enabled === true,
+            defaultVoice:loaded.defaultVoice || '',
+            rate:Number(loaded.rate) || 1,
+            pitch:Number(loaded.pitch) || 1,
+            volume:loaded.volume === undefined
+                ? 1
+                : Number(loaded.volume),
+            users:loaded.users || {}
+        };
+
+        if (!settings.enabled) {
+            speechQueue = [];
+
+            if ('speechSynthesis' in window) {
+                speechSynthesis.cancel();
+            }
+
+            speaking = false;
+        }
+
+        setStatus(settings.enabled
+            ? 'TTS enabled - waiting for comments'
+            : 'TTS disabled in StreamFX');
+
+    } catch (error) {
+        console.error('TTS settings could not be loaded:',error);
+        setStatus('Could not load TTS settings');
+    }
+}
+
+activationButton.addEventListener('click', async () => {
+    if (!('speechSynthesis' in window)) {
+        setStatus('Speech synthesis is not supported');
+        return;
+    }
+
+    try {
+        const test = new SpeechSynthesisUtterance('StreamFX chat voice activated.');
+        test.volume = 0;
+        speechSynthesis.speak(test);
+
+        audioActivated = true;
+        activationPanel.style.display = 'none';
+
+        refreshVoices();
+        await loadSettings();
+
+        setStatus('Chat voice activated');
+    } catch (error) {
+        console.error('Audio activation failed:',error);
+        setStatus('Audio activation failed');
+    }
+});
+
+socket.on('connect', async () => {
+    setStatus('Connected - loading settings');
+    await loadSettings();
+});
+
+socket.on('disconnect', () => {
+    setStatus('Disconnected from StreamFX');
+});
+
+socket.on('connect_error', error => {
+    console.error('Socket connection error:',error);
+    setStatus('Connection error');
+});
+
+socket.on('tts_settings_updated', updated => {
+    if (!updated || typeof updated !== 'object') return;
+
+    settings = {
+        enabled:updated.enabled === true,
+        defaultVoice:updated.defaultVoice || '',
+        rate:Number(updated.rate) || 1,
+        pitch:Number(updated.pitch) || 1,
+        volume:updated.volume === undefined
+            ? 1
+            : Number(updated.volume),
+        users:updated.users || {}
+    };
 
     if (!settings.enabled) {
         speechQueue = [];
         speechSynthesis.cancel();
         speaking = false;
+        setStatus('TTS disabled');
+    } else {
+        setStatus('TTS enabled - listening for comments');
     }
 });
 
@@ -77,27 +217,30 @@ function cleanText(value) {
 }
 
 function handleChat(data) {
-    if (!settings.enabled || !data) return;
+    if (!settings.enabled || !audioActivated || !data) return;
 
     const username = String(data.username || 'viewer')
         .toLowerCase()
-        .trim();
+        .trim()
+        .slice(0,80);
 
     const comment = cleanText(data.comment);
 
     if (!comment) return;
     if (comment.startsWith('/') || comment.startsWith('!')) return;
 
-    const userSettings = settings.users && settings.users[username];
+    const userSettings = settings.users[username];
 
-    if (userSettings && userSettings.enabled === false) return;
+    if (userSettings && userSettings.enabled === false) {
+        return;
+    }
 
     const voiceName = userSettings && userSettings.voice
         ? userSettings.voice
         : settings.defaultVoice;
 
     speechQueue.push({
-        text: username + ' says: ' + comment,
+        text:username + ' says: ' + comment,
         voice:voiceName
     });
 
@@ -108,32 +251,61 @@ function handleChat(data) {
     processQueue();
 }
 
+/* Listen for the event emitted by server.js */
+socket.on('tts_chat',handleChat);
+
+/* Also accept the standard chat event as a fallback */
+socket.on('tiktok_chat',handleChat);
+
 function processQueue() {
-    if (speaking || !speechQueue.length || !settings.enabled) return;
+    if (
+        speaking ||
+        !speechQueue.length ||
+        !settings.enabled ||
+        !audioActivated
+    ) {
+        return;
+    }
+
+    if (!voiceList.length) {
+        refreshVoices();
+    }
 
     const item = speechQueue.shift();
     speaking = true;
 
     const utterance = new SpeechSynthesisUtterance(item.text);
 
-    const selectedVoice = voiceList.find(v => v.name === item.voice);
+    const selectedVoice = voiceList.find(v =>
+        v.name === item.voice
+    );
 
     if (selectedVoice) {
         utterance.voice = selectedVoice;
     }
 
-    utterance.rate = Number(settings.rate) || 1;
-    utterance.pitch = Number(settings.pitch) || 1;
-    utterance.volume = settings.volume === undefined
-        ? 1
-        : Number(settings.volume);
+    utterance.rate = Math.max(
+        0.5,
+        Math.min(2,Number(settings.rate) || 1)
+    );
+
+    utterance.pitch = Math.max(
+        0,
+        Math.min(2,Number(settings.pitch) || 1)
+    );
+
+    utterance.volume = Math.max(
+        0,
+        Math.min(1,Number(settings.volume))
+    );
 
     utterance.onend = () => {
         speaking = false;
         processQueue();
     };
 
-    utterance.onerror = () => {
+    utterance.onerror = error => {
+        console.error('TTS speech error:',error);
         speaking = false;
         processQueue();
     };
@@ -141,9 +313,8 @@ function processQueue() {
     speechSynthesis.speak(utterance);
 }
 
-socket.on('tts_chat',handleChat);
-
 loadSettings();
+refreshVoices();
 
 setInterval(() => {
     if (!speaking && speechQueue.length) {

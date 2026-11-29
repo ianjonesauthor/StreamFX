@@ -1,17 +1,17 @@
 {
   "enabled": false,
-  "defaultVoice": "Google US English",
+  "defaultVoice": "Microsoft Catherine",
   "rate": 1,
   "pitch": 1,
   "volume": 1,
   "users": {
     "absinthe_00": {
       "enabled": true,
-      "voice": ""
+      "voice": "Google UK English Female"
     },
     "bra_wash": {
       "enabled": true,
-      "voice": ""
+      "voice": "Google UK English Female"
     },
     "doom907": {
       "enabled": true,
@@ -19,7 +19,7 @@
     },
     "gnarpaws": {
       "enabled": true,
-      "voice": ""
+      "voice": "Google US English"
     },
     "hellosausagebooks": {
       "enabled": true,
@@ -35,11 +35,11 @@
     },
     "jenjen69300": {
       "enabled": true,
-      "voice": ""
+      "voice": "Google UK English Female"
     },
     "laura.r.reads": {
       "enabled": true,
-      "voice": ""
+      "voice": "Google UK English Female"
     },
     "mario5ive": {
       "enabled": true,
@@ -63,7 +63,7 @@
     },
     "thatcanadiangamergirl": {
       "enabled": true,
-      "voice": ""
+      "voice": "Google US English"
     },
     "thatsdaddyv2you": {
       "enabled": true,
@@ -71,11 +71,11 @@
     },
     "vickie_books": {
       "enabled": true,
-      "voice": ""
+      "voice": "Google Nederlands"
     },
     "yummyzigzag01": {
       "enabled": true,
-      "voice": ""
+      "voice": "Google UK English Male"
     },
     "yummyzigzag4": {
       "enabled": true,
@@ -84,6 +84,10 @@
     "zek39163": {
       "enabled": true,
       "voice": "Microsoft Hazel - English (United Kingdom)"
+    },
+    "sky47044": {
+      "enabled": true,
+      "voice": ""
     }
   }
 }
