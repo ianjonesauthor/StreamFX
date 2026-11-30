@@ -1,0 +1,491 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StreamFX Live - Viewer Ranking Overlay</title>
+
+<style>
+:root {
+    --bright-blue:#3b82f6;
+    --bright-gold:#fbbf24;
+}
+
+* {
+    box-sizing:border-box;
+}
+
+html, body {
+    margin:0;
+    padding:0;
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    background:transparent !important;
+    color:#f8fafc;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+}
+
+body {
+    display:flex;
+    align-items:flex-start;
+    justify-content:flex-start;
+}
+
+.viewer-rank-card {
+    width:50%;
+    max-width:260px;
+    min-width:0;
+    padding:8px;
+    background:rgba(17,24,39,.94);
+    border:1px solid var(--bright-blue);
+    border-radius:10px;
+    box-shadow:0 6px 20px rgba(0,0,0,.65);
+}
+
+.viewer-rank-header {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:5px;
+    margin-bottom:7px;
+}
+
+.viewer-rank-header h3 {
+    color:var(--bright-blue);
+    text-align:left;
+    margin:0;
+    font-size:10px;
+    letter-spacing:.4px;
+    text-transform:uppercase;
+}
+
+.viewer-count {
+    color:var(--bright-gold);
+    font-size:9px;
+    font-weight:bold;
+    white-space:nowrap;
+}
+
+.viewer-rank-list {
+    max-height:calc(100vh - 75px);
+    overflow-y:auto;
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    scrollbar-width:thin;
+    scrollbar-color:#475569 transparent;
+}
+
+.viewer-rank-row {
+    display:grid;
+    grid-template-columns:18px 25px minmax(0,1fr) auto auto;
+    align-items:center;
+    gap:4px;
+    background:rgba(11,17,32,.94);
+    border:1px solid #1e3a8a;
+    border-radius:6px;
+    padding:5px 4px;
+    min-width:0;
+}
+
+.viewer-rank-row.podium-first {
+    border-color:#f59e0b;
+    background:linear-gradient(
+        90deg,
+        rgba(41,32,11,.98),
+        rgba(11,17,32,.94)
+    );
+}
+
+.viewer-rank-row.podium-second {
+    border-color:#94a3b8;
+}
+
+.viewer-rank-row.podium-third {
+    border-color:#b45309;
+}
+
+.viewer-rank-number {
+    color:var(--bright-gold);
+    font-size:10px;
+    font-weight:800;
+    text-align:center;
+}
+
+.viewer-rank-avatar {
+    width:25px;
+    height:25px;
+    border-radius:50%;
+    object-fit:cover;
+    background:#172554;
+    border:1px solid #3b82f6;
+}
+
+.viewer-rank-name {
+    color:#e2e8f0;
+    font-size:9px;
+    font-weight:700;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    min-width:0;
+}
+
+.viewer-rank-level {
+    font-size:12px;
+    white-space:nowrap;
+    text-align:center;
+    min-width:18px;
+}
+
+.viewer-rank-likes {
+    color:#fda4af;
+    font-size:8px;
+    font-weight:800;
+    white-space:nowrap;
+    text-align:right;
+    min-width:38px;
+}
+
+.viewer-rank-empty {
+    color:#cbd5e1;
+    font-size:9px;
+    text-align:center;
+    padding:12px 5px;
+    background:rgba(11,17,32,.94);
+    border-radius:6px;
+}
+
+.viewer-rank-legend {
+    color:#cbd5e1;
+    font-size:8px;
+    line-height:1.5;
+    text-align:center;
+    padding-top:6px;
+}
+
+.connection-status {
+    color:#94a3b8;
+    font-size:8px;
+    text-align:center;
+    padding-top:5px;
+}
+
+@media(max-width:480px) {
+    .viewer-rank-card {
+        width:50%;
+        max-width:260px;
+        padding:7px;
+    }
+
+    .viewer-rank-row {
+        grid-template-columns:17px 23px minmax(0,1fr) auto auto;
+        gap:3px;
+        padding:4px;
+    }
+
+    .viewer-rank-avatar {
+        width:23px;
+        height:23px;
+    }
+
+    .viewer-rank-name {
+        font-size:8px;
+    }
+
+    .viewer-rank-likes {
+        min-width:34px;
+        font-size:7px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<section class="viewer-rank-card">
+
+    <div class="viewer-rank-header">
+        <h3>🏆 LIVE VIEWER RANKING</h3>
+        <span class="viewer-count" id="liveViewerCount">
+            LIVE: --
+        </span>
+    </div>
+
+    <div class="viewer-rank-list" id="viewerRankList">
+        <div class="viewer-rank-empty">
+            Waiting for TikTok viewer rankings...
+        </div>
+    </div>
+
+    <div class="viewer-rank-legend">
+        🏆 1st &nbsp; 💎 2nd &nbsp; 🦖 3rd<br>
+        ⭐ to ⭐⭐⭐⭐⭐ based on likes
+    </div>
+
+    <div class="connection-status" id="viewerRankStatus">
+        Connecting to StreamFX...
+    </div>
+
+</section>
+
+<script src="/socket.io/socket.io.js"></script>
+
+<script>
+/* STREAMFX LIVE VIEWER RANKING OVERLAY - @imjonesauthor */
+
+(() => {
+
+    const list = document.getElementById('viewerRankList');
+    const count = document.getElementById('liveViewerCount');
+    const status = document.getElementById('viewerRankStatus');
+
+    // Maximum number of viewers displayed in the panel.
+    const MAX_DISPLAYED_VIEWERS = 5;
+
+    function getViewerStarLevel(likes) {
+
+        const value = Math.max(0, Number(likes) || 0);
+
+        if (value >= 500) return '⭐⭐⭐⭐⭐';
+        if (value >= 100) return '⭐⭐⭐⭐';
+        if (value >= 50) return '⭐⭐⭐';
+        if (value >= 10) return '⭐⭐';
+        if (value >= 1) return '⭐';
+
+        return '☆';
+    }
+
+    function getViewerPodium(rank) {
+
+        if (rank === 1) return '🏆';
+        if (rank === 2) return '💎';
+        if (rank === 3) return '🦖';
+
+        return '';
+    }
+
+    function updateViewerRanking(data) {
+
+        if (!data || typeof data !== 'object') return;
+
+        const viewerCount = Number(data.viewerCount);
+
+        count.textContent = Number.isFinite(viewerCount)
+            ? `LIVE: ${viewerCount.toLocaleString()}`
+            : 'LIVE: --';
+
+        const viewers = Array.isArray(data.topViewers)
+            ? data.topViewers
+            : [];
+
+        if (!viewers.length) {
+
+            list.innerHTML = `
+                <div class="viewer-rank-empty">
+                    No ranked viewers supplied yet.
+                </div>
+            `;
+
+            status.textContent =
+                'Waiting for the next TikTok viewer update.';
+
+            return;
+        }
+
+        const normalized = viewers.map((entry, index) => {
+
+            const user =
+                entry?.user ||
+                entry?.viewer ||
+                entry ||
+                {};
+
+            const username = String(
+                user?.uniqueId ||
+                user?.username ||
+                user?.nickname ||
+                user?.displayName ||
+                user?.name ||
+                entry?.uniqueId ||
+                ''
+            ).replace(/^@/, '').trim();
+
+            const likes = Math.max(
+                0,
+                Number(
+                    entry?.likes ??
+                    entry?.likeCount ??
+                    entry?.totalLikeCount ??
+                    user?.likes ??
+                    user?.likeCount ??
+                    0
+                ) || 0
+            );
+
+            return {
+                index,
+                username,
+
+                avatar:
+                    user?.profilePictureUrl ||
+                    user?.avatarUrl ||
+                    user?.avatar ||
+                    user?.avatarThumb ||
+                    '',
+
+                likes
+            };
+
+        }).filter(viewer => viewer.username);
+
+        // Highest accumulated likes first.
+        // Preserve incoming order when likes are equal.
+
+        normalized.sort((a, b) =>
+            b.likes - a.likes || a.index - b.index
+        );
+
+        // Remove duplicate usernames.
+
+        const seen = new Set();
+
+        const uniqueViewers = normalized.filter(viewer => {
+
+            const key = viewer.username.toLowerCase();
+
+            if (seen.has(key)) return false;
+
+            seen.add(key);
+
+            return true;
+        });
+
+        // Display only the top five after sorting and deduplication.
+
+        const displayedViewers = uniqueViewers.slice(
+            0,
+            MAX_DISPLAYED_VIEWERS
+        );
+
+        list.replaceChildren();
+
+        displayedViewers.forEach((viewer, index) => {
+
+            const position = index + 1;
+
+            const row = document.createElement('div');
+
+            row.className = 'viewer-rank-row';
+
+            if (position === 1) {
+                row.classList.add('podium-first');
+            } else if (position === 2) {
+                row.classList.add('podium-second');
+            } else if (position === 3) {
+                row.classList.add('podium-third');
+            }
+
+            const rank = document.createElement('span');
+
+            rank.className = 'viewer-rank-number';
+            rank.textContent = String(position);
+
+            const avatar = document.createElement('img');
+
+            avatar.className = 'viewer-rank-avatar';
+            avatar.alt = '';
+            avatar.loading = 'lazy';
+
+            if (viewer.avatar) {
+
+                avatar.src = viewer.avatar;
+
+                avatar.addEventListener('error', () => {
+                    avatar.style.visibility = 'hidden';
+                }, { once:true });
+
+            } else {
+
+                avatar.style.visibility = 'hidden';
+            }
+
+            const name = document.createElement('span');
+
+            name.className = 'viewer-rank-name';
+            name.textContent = '@' + viewer.username;
+            name.title = '@' + viewer.username;
+
+            const level = document.createElement('span');
+
+            level.className = 'viewer-rank-level';
+
+            const podium = getViewerPodium(position);
+
+            level.textContent =
+                podium || getViewerStarLevel(viewer.likes);
+
+            level.title = podium
+                ? `Position ${position}`
+                : `${viewer.likes.toLocaleString()} likes`;
+
+            const likes = document.createElement('span');
+
+            likes.className = 'viewer-rank-likes';
+
+            likes.textContent =
+                `♥ ${viewer.likes.toLocaleString()}`;
+
+            likes.title =
+                `${viewer.likes.toLocaleString()} accumulated likes`;
+
+            row.append(rank, avatar, name, level, likes);
+
+            list.appendChild(row);
+        });
+
+        // Report the number actually displayed, not the full source list.
+
+        status.textContent = displayedViewers.length
+            ? `Showing top ${displayedViewers.length} of ${uniqueViewers.length} ranked viewers.`
+            : 'TikTok has not supplied any viewer usernames yet.';
+    }
+
+    if (typeof io !== 'function') {
+
+        status.textContent =
+            'Socket.IO failed to load. Check that StreamFX is running.';
+
+        return;
+    }
+
+    const socket = io();
+
+    socket.on('connect', () => {
+
+        status.textContent =
+            'Connected to StreamFX. Waiting for viewer updates...';
+    });
+
+    socket.on('disconnect', () => {
+
+        status.textContent =
+            'Disconnected from StreamFX. Reconnecting...';
+    });
+
+    socket.on('connect_error', () => {
+
+        status.textContent =
+            'Cannot connect to StreamFX. Check that the server is running.';
+    });
+
+    // Same event used by the main dashboard.
+    socket.on('tiktok_viewers', updateViewerRanking);
+
+})();
+</script>
+
+</body>
+</html>

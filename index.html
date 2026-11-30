@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -27,19 +26,21 @@ body {
     color:#f8fafc;
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
     margin:0;
-    padding:15px;
-    display:flex;
-    justify-content:center;
+    padding:15px clamp(10px, 1.4vw, 26px);
+    display:block;
+    width:100%;
+    min-width:0;
 }
 
 .dashboard-layout {
-    width:100%;
-    max-width:1600px;
-    display:grid;
-    grid-template-columns:minmax(290px,0.95fr) minmax(320px,1fr) minmax(320px,1fr);
-    gap:16px;
+    display:grid !important;
+    width:100% !important;
+    max-width:1900px !important;
+    margin:0 auto !important;
+    grid-template-columns:minmax(0, 1fr) minmax(0, 1.08fr) minmax(0, 1.08fr);
+    gap:clamp(12px, 1vw, 20px);
+    justify-content:stretch;
     align-items:start;
-    justify-content:center;
 }
 
 .left-column,
@@ -65,6 +66,8 @@ body {
     border-radius:14px;
     border:1px solid var(--border-blue);
     box-shadow:0 6px 20px rgba(0,0,0,.65);
+    width:100%;
+    min-width:0;
 }
 
 h2 {
@@ -104,18 +107,14 @@ h3 {
     line-height:1.5;
 }
 
-.logs-card {
-    min-height:490px;
-}
+.logs-card { min-height:490px; }
 
 .logs-card .log-container {
     grid-template-columns:1fr;
     gap:14px;
 }
 
-.logs-card .log-box {
-    height:190px;
-}
+.logs-card .log-box { height:190px; }
 
 #log { color:var(--bright-gold); }
 #giftLog { color:#60a5fa; }
@@ -132,9 +131,7 @@ h3 {
     font-weight:bold;
 }
 
-#chatLog .chat-comment {
-    color:#e2e8f0;
-}
+#chatLog .chat-comment { color:#e2e8f0; }
 
 input,select {
     padding:10px;
@@ -312,9 +309,7 @@ small {
     scrollbar-color:#475569 #0b1120;
 }
 
-.tts-panel h3 {
-    color:var(--bright-gold);
-}
+.tts-panel h3 { color:var(--bright-gold); }
 
 .tts-master {
     display:flex;
@@ -393,9 +388,7 @@ small {
     font-size:11px;
 }
 
-.tts-user-row button {
-    margin-top:3px;
-}
+.tts-user-row button { margin-top:3px; }
 
 .tts-muted {
     font-size:10px;
@@ -432,7 +425,7 @@ small {
 }
 
 .viewer-rank-list {
-    max-height:300px;
+    max-height:380px;
     overflow-y:auto;
     display:flex;
     flex-direction:column;
@@ -443,14 +436,27 @@ small {
 
 .viewer-rank-row {
     display:grid;
-    grid-template-columns:25px 32px minmax(0,1fr);
+    grid-template-columns:25px 32px minmax(0,1fr) auto auto;
     align-items:center;
-    gap:8px;
+    gap:7px;
     background:#0b1120;
     border:1px solid #1e3a8a;
     border-radius:7px;
     padding:6px 8px;
     min-width:0;
+}
+
+.viewer-rank-row.podium-first {
+    border-color:#f59e0b;
+    background:linear-gradient(90deg,#29200b,#0b1120);
+}
+
+.viewer-rank-row.podium-second {
+    border-color:#94a3b8;
+}
+
+.viewer-rank-row.podium-third {
+    border-color:#b45309;
 }
 
 .viewer-rank-number {
@@ -476,6 +482,23 @@ small {
     overflow:hidden;
     text-overflow:ellipsis;
     white-space:nowrap;
+    min-width:0;
+}
+
+.viewer-rank-level {
+    font-size:15px;
+    white-space:nowrap;
+    text-align:center;
+    min-width:24px;
+}
+
+.viewer-rank-likes {
+    color:#fda4af;
+    font-size:10px;
+    font-weight:800;
+    white-space:nowrap;
+    text-align:right;
+    min-width:52px;
 }
 
 .viewer-rank-empty {
@@ -487,10 +510,18 @@ small {
     border-radius:7px;
 }
 
+.viewer-rank-legend {
+    color:#94a3b8;
+    font-size:10px;
+    line-height:1.6;
+    text-align:center;
+    padding-top:9px;
+}
+
 @media(max-width:1150px) {
     .dashboard-layout {
         max-width:900px;
-        grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+        grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
     }
 
     .left-column {
@@ -505,13 +536,11 @@ small {
 }
 
 @media(max-width:800px) {
-    body {
-        padding:10px;
-    }
+    body { padding:10px; }
 
     .dashboard-layout {
         max-width:620px;
-        grid-template-columns:minmax(0,1fr);
+        grid-template-columns:minmax(0,1fr) !important;
     }
 
     .left-column,
@@ -526,21 +555,15 @@ small {
         max-height:none;
     }
 
-    .tts-user-list {
-        max-height:350px;
-    }
+    .tts-user-list { max-height:350px; }
 
-    .logs-card {
-        min-height:0;
-    }
+    .logs-card { min-height:0; }
 
     .logs-card .log-container {
         grid-template-columns:1fr 1fr;
     }
 
-    .logs-card .log-box {
-        height:190px;
-    }
+    .logs-card .log-box { height:190px; }
 }
 
 @media(max-width:480px) {
@@ -550,8 +573,22 @@ small {
         grid-template-columns:1fr;
     }
 
-    .logs-card .log-box {
-        height:160px;
+    .logs-card .log-box { height:160px; }
+
+    .viewer-rank-row {
+        grid-template-columns:22px 30px minmax(0,1fr) auto auto;
+        gap:5px;
+        padding:6px;
+    }
+
+    .viewer-rank-avatar {
+        width:30px;
+        height:30px;
+    }
+
+    .viewer-rank-likes {
+        min-width:44px;
+        font-size:9px;
     }
 }
 
@@ -559,30 +596,32 @@ small {
 
 .layout-toolbar {
     width:100%;
-    max-width:1600px;
+    max-width:1900px;
     display:flex;
     align-items:center;
-    justify-content:flex-end;
-    gap:8px;
-    margin:0 auto 12px;
+    justify-content:center;
+    gap:10px;
+    margin:0 auto 14px;
     flex-wrap:wrap;
+    min-height:42px;
 }
 
 .layout-toolbar button {
     width:auto;
-    min-width:145px;
+    min-width:155px;
     margin:0;
+    white-space:nowrap;
 }
 
 .layout-toolbar .layout-hint {
     color:#94a3b8;
     font-size:11px;
-    margin-right:auto;
+    flex:1 1 auto;
+    min-width:0;
+    text-align:center;
 }
 
-.layout-panel {
-    position:relative;
-}
+.layout-panel { position:relative; }
 
 .panel-drag-handle {
     display:none;
@@ -612,9 +651,7 @@ body.layout-unlocked .layout-panel {
     outline-offset:2px;
 }
 
-body.layout-unlocked .layout-panel.dragging {
-    opacity:.4;
-}
+body.layout-unlocked .layout-panel.dragging { opacity:.4; }
 
 body.layout-unlocked .left-column,
 body.layout-unlocked .middle-column,
@@ -634,93 +671,13 @@ body.layout-unlocked .layout-column.drop-ready {
 .layout-panel.drop-after { box-shadow:0 3px 0 #f59e0b; }
 
 @media(max-width:800px) {
-    .layout-toolbar { justify-content:stretch; }
-    .layout-toolbar button { flex:1; }
-}
+    .layout-toolbar { justify-content:center; }
 
-/* DASHBOARD WIDTH AND CENTERING FIX */
+    .layout-toolbar button { flex:1 1 145px; }
 
-body {
-    display:block !important;
-    width:100%;
-    min-width:0;
-    padding:15px clamp(10px, 1.4vw, 26px);
-}
-
-#layoutToolbar {
-    display:flex;
-    width:100%;
-    max-width:1900px;
-    min-height:42px;
-    margin:0 auto 14px !important;
-    justify-content:center;
-    align-items:center;
-    gap:10px;
-}
-
-#layoutToolbar .layout-hint {
-    flex:1 1 auto;
-    min-width:0;
-    margin-right:0;
-    text-align:center;
-}
-
-#layoutToolbar button {
-    flex:0 0 auto;
-    width:auto;
-    min-width:155px;
-    white-space:nowrap;
-}
-
-.dashboard-layout {
-    display:grid !important;
-    width:100% !important;
-    max-width:1900px !important;
-    margin:0 auto !important;
-    grid-template-columns:minmax(0, 1fr) minmax(0, 1.08fr) minmax(0, 1.08fr) !important;
-    gap:clamp(12px, 1vw, 20px) !important;
-    justify-content:stretch;
-    align-items:start;
-}
-
-.dashboard-layout > .left-column,
-.dashboard-layout > .middle-column,
-.dashboard-layout > .right-column {
-    width:100%;
-    min-width:0;
-}
-
-.dashboard-layout .card,
-.dashboard-layout .tts-panel {
-    width:100%;
-    min-width:0;
-}
-
-@media (max-width:1150px) {
-    .dashboard-layout {
-        grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) !important;
-    }
-}
-
-@media (max-width:800px) {
-    body { padding:10px; }
-
-    #layoutToolbar {
-        justify-content:center;
-        flex-wrap:wrap;
-    }
-
-    #layoutToolbar .layout-hint {
+    .layout-toolbar .layout-hint {
         flex:1 0 100%;
         text-align:center;
-    }
-
-    #layoutToolbar button {
-        flex:1 1 145px;
-    }
-
-    .dashboard-layout {
-        grid-template-columns:minmax(0, 1fr) !important;
     }
 }
 </style>
@@ -769,18 +726,14 @@ body {
     <input class="tts-range" id="ttsRate" max="2" min="0.5" step="0.1" type="range" value="1"/>
 
     <small>Pitch</small>
-    <input class="tts-range" id="ttsPitch" max="2" min="0" step="0.1" type="range" value="1"/>
+    <input class="tts-range" id="ttsPitch" max="2" min="0" step="0.1" value="1" type="range"/>
 
     <small>Volume</small>
     <input class="tts-range" id="ttsVolume" max="1" min="0" step="0.1" type="range" value="1"/>
 
-    <button class="btn-blue" onclick="saveTTSSettings()">
-        SAVE VOICE SETTINGS
-    </button>
+    <button class="btn-blue" onclick="saveTTSSettings()">SAVE VOICE SETTINGS</button>
 
-    <button class="btn-gold" onclick="testDefaultTTS()">
-        🧪 TEST DEFAULT VOICE
-    </button>
+    <button class="btn-gold" onclick="testDefaultTTS()">🧪 TEST DEFAULT VOICE</button>
 
     <div class="tts-muted" id="ttsSaveStatus">
         Windows OneCore voices are generated by the StreamFX server.
@@ -789,12 +742,8 @@ body {
 </div>
 
 <div class="flex-row" style="margin:12px 0 8px;">
-    <strong style="font-size:12px;color:#60a5fa;">
-        BOUND USERS
-    </strong>
-    <button class="btn-mini" onclick="refreshTTSUsers()">
-        ↻ REFRESH
-    </button>
+    <strong style="font-size:12px;color:#60a5fa;">BOUND USERS</strong>
+    <button class="btn-mini" onclick="refreshTTSUsers()">↻ REFRESH</button>
 </div>
 
 <div class="tts-user-list" id="ttsUserList">
@@ -810,27 +759,19 @@ body {
     <div class="log-container">
 
         <div>
-            <small style="color:#22c55e;font-weight:bold;">
-                LIVE TIKTOK CHAT
-            </small>
+            <small style="color:#22c55e;font-weight:bold;">LIVE TIKTOK CHAT</small>
             <div class="log-box" id="chatLog">
-                <div style="color:#64748b;">
-                    Waiting for TikTok chat messages...
-                </div>
+                <div style="color:#64748b;">Waiting for TikTok chat messages...</div>
             </div>
         </div>
 
         <div>
-            <small style="color:var(--bright-red);font-weight:bold;">
-                EVENT LOG
-            </small>
+            <small style="color:var(--bright-red);font-weight:bold;">EVENT LOG</small>
             <div class="log-box" id="log"></div>
         </div>
 
         <div>
-            <small style="color:var(--bright-gold);font-weight:bold;">
-                GIFT LOG
-            </small>
+            <small style="color:var(--bright-gold);font-weight:bold;">GIFT LOG</small>
             <div class="log-box" id="giftLog"></div>
         </div>
 
@@ -868,10 +809,24 @@ body {
 
 <div class="modal" id="rankModal">
     <div class="modal-content">
-        <h2 style="color:var(--bright-gold);">Rank Progression</h2>
-        <p style="font-size:13px;color:#e2e8f0;">
-            ⭐ Stars (1-5) | 🏆 Trophies (6-30) | 👑 Crowns (31-155) | 💎 Diamonds (300+)
+        <h2 style="color:var(--bright-gold);">Live Like Ranking</h2>
+
+        <p style="font-size:13px;color:#e2e8f0;line-height:1.8;">
+            🪙 1st Place – Highest likes<br/>
+            💎 2nd Place<br/>
+            🏆 3rd Place<br/>
+            ⭐ 1–5 Stars – Everyone else
         </p>
+
+        <p style="font-size:11px;color:#94a3b8;line-height:1.7;">
+            Star levels are based on accumulated likes:<br/>
+            ⭐ 1–9 likes<br/>
+            ⭐⭐ 10–49 likes<br/>
+            ⭐⭐⭐ 50–99 likes<br/>
+            ⭐⭐⭐⭐ 100–499 likes<br/>
+            ⭐⭐⭐⭐⭐ 500+ likes
+        </p>
+
         <button class="btn-red" onclick="document.getElementById('rankModal').style.display='none'">
             CLOSE
         </button>
@@ -1025,8 +980,6 @@ body {
 
 <div class="right-column">
 
-<!-- LIVE VIEWER RANKING -->
-
 <div class="card viewer-rank-card">
 
     <div class="viewer-rank-header">
@@ -1038,6 +991,11 @@ body {
         <div class="viewer-rank-empty">
             Waiting for TikTok viewer rankings...
         </div>
+    </div>
+
+    <div class="viewer-rank-legend">
+        🪙 1st &nbsp; 💎 2nd &nbsp; 🏆 3rd<br/>
+        ⭐ to ⭐⭐⭐⭐⭐ based on likes
     </div>
 
     <div class="tts-muted" id="viewerRankStatus">
@@ -1136,6 +1094,26 @@ let currentAudio = null;
 
 /* LIVE VIEWER RANKING */
 
+function getViewerStarLevel(likes) {
+    const count = Math.max(0, Number(likes) || 0);
+
+    if (count >= 500) return '⭐⭐⭐⭐⭐';
+    if (count >= 100) return '⭐⭐⭐⭐';
+    if (count >= 50) return '⭐⭐⭐';
+    if (count >= 10) return '⭐⭐';
+    if (count >= 1) return '⭐';
+
+    return '☆';
+}
+
+function getViewerPodium(rank) {
+    if (rank === 1) return '🏆';
+    if (rank === 2) return '💎';
+    if (rank === 3) return '🦖';
+
+    return '';
+}
+
 function updateViewerRanking(data) {
     const list = document.getElementById('viewerRankList');
     const count = document.getElementById('liveViewerCount');
@@ -1169,6 +1147,16 @@ function updateViewerRanking(data) {
     const normalized = viewers.map((entry, index) => {
         const user = entry?.user || entry?.viewer || entry || {};
 
+        const username = String(
+            user?.uniqueId ||
+            user?.username ||
+            user?.nickname ||
+            user?.displayName ||
+            user?.name ||
+            entry?.uniqueId ||
+            ''
+        ).replace(/^@/, '').trim();
+
         const rankValue =
             entry?.rank ??
             entry?.position ??
@@ -1177,32 +1165,47 @@ function updateViewerRanking(data) {
 
         const parsedRank = Number(rankValue);
 
+        const likes = Math.max(
+            0,
+            Number(
+                entry?.likes ??
+                entry?.likeCount ??
+                entry?.totalLikeCount ??
+                user?.likes ??
+                user?.likeCount ??
+                0
+            ) || 0
+        );
+
         return {
             index,
+
             rank: Number.isFinite(parsedRank) && parsedRank > 0
                 ? parsedRank
                 : index + 1,
 
-            username: String(
-                user?.uniqueId ||
-                user?.username ||
-                user?.nickname ||
-                user?.displayName ||
-                user?.name ||
-                entry?.uniqueId ||
-                ''
-            ).replace(/^@/, '').trim(),
+            username,
 
             avatar:
                 user?.profilePictureUrl ||
                 user?.avatarUrl ||
                 user?.avatar ||
                 user?.avatarThumb ||
-                ''
+                '',
+
+            likes
         };
     }).filter(viewer => viewer.username);
 
-    normalized.sort((a, b) => a.rank - b.rank);
+    // Highest accumulated like count comes first.
+    // Keep TikTok's original order when likes are equal.
+    normalized.sort((a, b) => {
+        if (b.likes !== a.likes) {
+            return b.likes - a.likes;
+        }
+
+        return a.index - b.index;
+    });
 
     const seen = new Set();
 
@@ -1218,12 +1221,22 @@ function updateViewerRanking(data) {
     list.replaceChildren();
 
     uniqueViewers.forEach((viewer, index) => {
+        const rankPosition = index + 1;
+
         const row = document.createElement('div');
         row.className = 'viewer-rank-row';
 
+        if (rankPosition === 1) {
+            row.classList.add('podium-first');
+        } else if (rankPosition === 2) {
+            row.classList.add('podium-second');
+        } else if (rankPosition === 3) {
+            row.classList.add('podium-third');
+        }
+
         const rank = document.createElement('span');
         rank.className = 'viewer-rank-number';
-        rank.textContent = String(viewer.rank || index + 1);
+        rank.textContent = String(rankPosition);
 
         const avatar = document.createElement('img');
         avatar.className = 'viewer-rank-avatar';
@@ -1243,13 +1256,30 @@ function updateViewerRanking(data) {
         const name = document.createElement('span');
         name.className = 'viewer-rank-name';
         name.textContent = '@' + viewer.username;
+        name.title = '@' + viewer.username;
 
-        row.append(rank, avatar, name);
+        const level = document.createElement('span');
+        level.className = 'viewer-rank-level';
+
+        const podium = getViewerPodium(rankPosition);
+
+        level.textContent = podium || getViewerStarLevel(viewer.likes);
+
+        level.title = podium
+            ? `Position ${rankPosition}`
+            : `${viewer.likes.toLocaleString()} likes`;
+
+        const likes = document.createElement('span');
+        likes.className = 'viewer-rank-likes';
+        likes.textContent = `♥ ${viewer.likes.toLocaleString()}`;
+        likes.title = `${viewer.likes.toLocaleString()} accumulated likes`;
+
+        row.append(rank, avatar, name, level, likes);
         list.appendChild(row);
     });
 
     status.textContent = uniqueViewers.length
-        ? `Showing ${uniqueViewers.length} ranked viewers supplied by TikTok.`
+        ? `Showing ${uniqueViewers.length} viewers. Ranking updates as likes arrive.`
         : 'TikTok has not supplied any viewer usernames yet.';
 }
 

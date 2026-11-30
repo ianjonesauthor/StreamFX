@@ -44,11 +44,12 @@
   "Capybara": "https://raw.githubusercontent.com/ianjonesauthor/StreamFX/main/gift_sounds/capybara.mp3",
   "Rose": "./gift_sounds/new sounds/homer-woohoo.mp3",
   "Airship": "https://raw.githubusercontent.com/ianjonesauthor/StreamFX/main/gift_sounds/new sounds/heavenly-music-gaming-sound-effect-hd-mp3cut.mp3",
-  "Finger Heart": "axelfknightrider.mp3",
+  "Finger Heart": "./gift_sounds/anime-wow.mp3",
   "Gold Boxing Gloves": "./gift_sounds/new sounds/chicken_wk5yBjL.mp3",
   "Go Popular": "./gift_sounds/dj-scratchv1.mp3",
   "Gamepad": "./gift_sounds/new sounds/yoshi-tongue.mp3",
   "DJ Vinyl": "./gift_sounds/new sounds/homelander-going-crazy-angry-violin-theme-song.mp3",
   "Happy Twinkle": "https://raw.githubusercontent.com/ianjonesauthor/StreamFX/main/gift_sounds/new sounds/cat-iphone-ringtone.mp3",
-  "LIVE FEST 26": "https://raw.githubusercontent.com/ianjonesauthor/StreamFX/main/gift_sounds/anime-wow.mp3"
+  "LIVE FEST 26": "https://raw.githubusercontent.com/ianjonesauthor/StreamFX/main/gift_sounds/anime-wow.mp3",
+  "Rosa": "./gift_sounds/cartoon-kiss.mp3"
 }

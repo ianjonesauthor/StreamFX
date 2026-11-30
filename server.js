@@ -51,8 +51,7 @@ app.use(express.json({ limit: '2mb' }));
 
 app.use(express.static(__dirname));
 
-// Keep standalone add-on files accessible.
-// This does not connect to NuanceLabs.
+// Standalone add-on files. No NuanceLabs connection.
 app.use("/nuance", express.static(path.join(__dirname, "nuance-addon")));
 app.use("/tts", express.static(path.join(__dirname, "tts")));
 app.use(express.static(path.join(__dirname, "public")));
@@ -91,6 +90,12 @@ const defaultSettingsPath = path.join(boundUsersDir, 'default_settings.json');
 const ttsSettingsPath = path.join(boundUsersDir, 'tts_settings.json');
 const giftsTxtPath = path.join(giftDir, 'gifts.txt');
 const joinedUsersPath = path.join(boundUsersDir, 'users.txt');
+
+// Launcher browser-command tracking
+const browserCommandFlagPath = path.join(
+    __dirname,
+    '.streamfx-browser-command-sent'
+);
 
 // =====================================================
 // LOAD JSON SAFELY
@@ -431,6 +436,163 @@ const addAndSortGift = (giftName) => {
 };
 
 // =====================================================
+// LIVE VIEWER LIKE TRACKING
+// =====================================================
+
+// Like totals are held in memory for the current LIVE session.
+// They reset when a new TikTok connection starts or disconnects.
+
+let viewerLikeCounts = new Map();
+let viewerProfiles = new Map();
+let latestViewerCount = 0;
+let latestTopViewers = [];
+
+function resetViewerRanking() {
+    viewerLikeCounts = new Map();
+    viewerProfiles = new Map();
+    latestViewerCount = 0;
+    latestTopViewers = [];
+
+    io.emit('tiktok_viewers', {
+        viewerCount: 0,
+        topViewers: []
+    });
+}
+
+function getViewerUsername(entry) {
+    const user = entry?.user || entry?.viewer || entry || {};
+
+    return String(
+        user.uniqueId ||
+        user.username ||
+        user.nickname ||
+        user.displayName ||
+        user.name ||
+        entry?.uniqueId ||
+        ''
+    ).replace(/^@/, '').trim().slice(0, 80);
+}
+
+function getViewerAvatar(entry) {
+    const user = entry?.user || entry?.viewer || entry || {};
+
+    return String(
+        user.profilePictureUrl ||
+        user.avatarUrl ||
+        user.avatar ||
+        user.avatarThumb ||
+        entry?.profilePictureUrl ||
+        ''
+    );
+}
+
+function getViewerLikes(entry) {
+    const user = entry?.user || entry?.viewer || entry || {};
+
+    const value =
+        user.likes ??
+        user.likeCount ??
+        user.totalLikeCount ??
+        user.totalLikes ??
+        entry?.likes ??
+        entry?.likeCount ??
+        0;
+
+    const parsed = Number(value);
+
+    return Number.isFinite(parsed) && parsed > 0
+        ? parsed
+        : 0;
+}
+
+function rememberViewer(username, avatar) {
+    const cleanUsername = String(username || '').trim();
+
+    if (!cleanUsername) return;
+
+    const key = cleanUsername.toLowerCase();
+    const previous = viewerProfiles.get(key) || {};
+
+    viewerProfiles.set(key, {
+        username: cleanUsername,
+        avatar: avatar || previous.avatar || ''
+    });
+}
+
+function buildViewerRanking() {
+    const combined = new Map();
+
+    // Start with TikTok's current top viewer list.
+    latestTopViewers.forEach((entry, index) => {
+        const username = getViewerUsername(entry);
+
+        if (!username) return;
+
+        const key = username.toLowerCase();
+        const avatar = getViewerAvatar(entry);
+        const suppliedLikes = getViewerLikes(entry);
+        const trackedLikes = viewerLikeCounts.get(key) || 0;
+
+        rememberViewer(username, avatar);
+
+        combined.set(key, {
+            username,
+            uniqueId: username,
+            avatar: avatar || viewerProfiles.get(key)?.avatar || '',
+            likes: Math.max(suppliedLikes, trackedLikes),
+            likeCount: Math.max(suppliedLikes, trackedLikes),
+            rank: index + 1
+        });
+    });
+
+    // Include viewers who have liked but are not in TikTok's
+    // current topViewers array.
+    for (const [key, likes] of viewerLikeCounts.entries()) {
+        const profile = viewerProfiles.get(key);
+
+        if (!profile || !profile.username) continue;
+
+        const existing = combined.get(key);
+
+        if (existing) {
+            existing.likes = Math.max(existing.likes, likes);
+            existing.likeCount = existing.likes;
+        } else {
+            combined.set(key, {
+                username: profile.username,
+                uniqueId: profile.username,
+                avatar: profile.avatar || '',
+                likes,
+                likeCount: likes,
+                rank: combined.size + 1
+            });
+        }
+    }
+
+    const result = [...combined.values()];
+
+    // Put the highest like totals first.
+    // Original TikTok order is retained for equal totals.
+    result.sort((a, b) => {
+        if (b.likes !== a.likes) return b.likes - a.likes;
+        return a.rank - b.rank;
+    });
+
+    result.forEach((viewer, index) => {
+        viewer.rank = index + 1;
+    });
+
+    return result;
+}
+
+function broadcastViewerRanking() {
+    io.emit('tiktok_viewers', {
+        viewerCount: latestViewerCount,
+        topViewers: buildViewerRanking()
+    });
+}
+
+// =====================================================
 // TIKTOK DIRECT LIVE CONNECTOR
 // =====================================================
 
@@ -514,6 +676,12 @@ function getTikLiveUserDetails(event) {
 io.on('connection', (socket) => {
 
     console.log('[Socket] Dashboard connected:', socket.id);
+
+    // Send the current ranking to a newly connected dashboard.
+    socket.emit('tiktok_viewers', {
+        viewerCount: latestViewerCount,
+        topViewers: buildViewerRanking()
+    });
 
     socket.on('disconnect', () => {
         console.log('[Socket] Dashboard disconnected:', socket.id);
@@ -612,7 +780,7 @@ io.on('connection', (socket) => {
 
     socket.on('CONNECT_TIKTOK', async (username) => {
 
-        // Stop any previous connection
+        // Stop any previous connection.
         if (tiktokFiber && TikLiveEffect && TikLiveFiber) {
             const previousFiber = tiktokFiber;
 
@@ -630,6 +798,8 @@ io.on('connection', (socket) => {
                 );
             }
         }
+
+        resetViewerRanking();
 
         try {
             if (!username || typeof username !== 'string') {
@@ -812,46 +982,100 @@ io.on('connection', (socket) => {
                         }
                     }
 
-                    if (soundFile || imageUrl) {
-                        io.emit('trigger_alert', {
-                            username: eventUsername,
-                            text: 'Joined the stream!',
-                            imageUrl,
+                    // FIX: Always broadcast the member alert,
+                    // even when no custom sound or image is configured.
+                    io.emit('trigger_alert', {
+                        username: eventUsername,
+                        text: 'Joined the stream!',
+                        imageUrl: imageUrl || avatar || '',
 
-                            soundUrl: soundFile
-                                ? (
-                                    soundFile.startsWith('http') ||
-                                    soundFile.startsWith('./')
-                                        ? soundFile
-                                        : `./sounds/${soundFile}`
-                                )
-                                : null
-                        });
-                    }
+                        soundUrl: soundFile
+                            ? (
+                                soundFile.startsWith('http') ||
+                                soundFile.startsWith('./')
+                                    ? soundFile
+                                    : `./sounds/${soundFile}`
+                            )
+                            : null
+                    });
 
                     return;
                 }
 
                 // LIKES
                 if (d.type === 'like') {
-                    io.emit('tiktok_like', {
-                        username: eventUsername,
-                        likeCount: Number(d.likeCount || 0),
+                    const cleanName = eventUsername.trim();
 
-                        totalLikeCount: Number(
-                            d.totalLikeCount || d.totalLikes || 0
-                        )
-                    });
+                    if (cleanName && cleanName.toLowerCase() !== 'viewer') {
+                        const key = cleanName.toLowerCase();
+
+                        const eventLikes = Math.max(
+                            1,
+                            Math.floor(Number(d.likeCount) || 1)
+                        );
+
+                        const previousLikes =
+                            viewerLikeCounts.get(key) || 0;
+
+                        const updatedLikes = previousLikes + eventLikes;
+
+                        viewerLikeCounts.set(key, updatedLikes);
+
+                        rememberViewer(cleanName, avatar);
+
+                        io.emit('tiktok_like', {
+                            username: cleanName,
+                            likeCount: eventLikes,
+                            totalLikeCount: Number(
+                                d.totalLikeCount || d.totalLikes || 0
+                            ),
+                            viewerLikes: updatedLikes
+                        });
+
+                        // Update the ranking immediately.
+                        broadcastViewerRanking();
+                    }
 
                     return;
                 }
 
                 // VIEWER COUNT AND RANKING
                 if (d.type === 'viewers') {
-                    io.emit('tiktok_viewers', {
-                        viewerCount: Number(d.viewerCount || 0),
-                        topViewers: d.topViewers || []
+                    latestViewerCount = Math.max(
+                        0,
+                        Number(d.viewerCount) || 0
+                    );
+
+                    latestTopViewers = Array.isArray(d.topViewers)
+                        ? d.topViewers
+                        : [];
+
+                    // Remember names and avatars supplied by TikTok.
+                    latestTopViewers.forEach(entry => {
+                        const name = getViewerUsername(entry);
+
+                        if (name) {
+                            rememberViewer(
+                                name,
+                                getViewerAvatar(entry)
+                            );
+
+                            const key = name.toLowerCase();
+                            const suppliedLikes = getViewerLikes(entry);
+
+                            if (suppliedLikes > 0) {
+                                viewerLikeCounts.set(
+                                    key,
+                                    Math.max(
+                                        viewerLikeCounts.get(key) || 0,
+                                        suppliedLikes
+                                    )
+                                );
+                            }
+                        }
                     });
+
+                    broadcastViewerRanking();
 
                     return;
                 }
@@ -970,6 +1194,8 @@ io.on('connection', (socket) => {
             }
         }
 
+        resetViewerRanking();
+
         io.emit('status_update', 'Disconnected');
 
         console.log('[TikTok] Disconnected.');
@@ -1059,6 +1285,67 @@ app.post("/api/tts-settings", (req, res) => {
         res.status(500).json({
             success: false,
             error: "Could not save TTS settings."
+        });
+    }
+});
+
+// =====================================================
+// LAUNCHER STATUS API
+// =====================================================
+
+// Reports whether the launcher has already sent its browser command.
+app.get('/api/launcher-status', (req, res) => {
+    const browserCommandSent = fs.existsSync(browserCommandFlagPath);
+
+    let browserCommandTime = null;
+
+    if (browserCommandSent) {
+        try {
+            browserCommandTime = fs.readFileSync(
+                browserCommandFlagPath,
+                'utf8'
+            ).trim();
+
+        } catch (error) {
+            console.warn(
+                '[Launcher] Could not read browser command flag:',
+                error.message
+            );
+        }
+    }
+
+    res.json({
+        success: true,
+        serverRunning: true,
+        browserCommandSent,
+        browserCommandTime
+    });
+});
+
+// Allows the dashboard to record that it handled the browser command.
+app.post('/api/launcher/browser-command-sent', (req, res) => {
+    try {
+        fs.writeFileSync(
+            browserCommandFlagPath,
+            new Date().toISOString(),
+            'utf8'
+        );
+
+        res.json({
+            success: true,
+            browserCommandSent: true
+        });
+
+    } catch (error) {
+        console.error(
+            '[Launcher] Could not save browser command flag:',
+            error.message
+        );
+
+        res.status(500).json({
+            success: false,
+            browserCommandSent: false,
+            error: 'Could not save launcher status.'
         });
     }
 });
@@ -1211,42 +1498,40 @@ function getLocalRepoAssets(dir, extensions, baseDir = dir) {
 // =====================================================
 
 app.get('/get-overlay-images', async (req, res) => {
-    let imageList = [];
-
     const extRegex = /\.(png|jpg|jpeg|gif|webp)$/i;
 
-    try {
+    // Local files are always checked first.
+    const localFiles = getLocalRepoAssets(
+        __dirname,
+        extRegex
+    );
+
+    let imageList = localFiles.map(file => ({
+        label: file.relativePath,
+        url: `./${file.relativePath}`
+    }));
+
+    // GitHub is only used if no local images were found.
+    if (imageList.length === 0) {
+        console.log(
+            '[Assets] No local images found. Checking GitHub fallback.'
+        );
+
         const ghImages = await fetchGitHubRepoAssets(
             '',
             extRegex
         );
 
-        if (ghImages.length > 0) {
-            imageList = ghImages.map(img => ({
-                label: img.path,
+        imageList = ghImages.map(img => ({
+            label: img.path,
 
-                url:
-                    `https://raw.githubusercontent.com/ianjonesauthor/StreamFX/main/${img.path}`
-            }));
-        }
-
-    } catch (error) {
-        console.log(
-            '[GitHub] Image fetch fallback:',
-            error.message
-        );
-    }
-
-    if (imageList.length === 0) {
-        const localFiles = getLocalRepoAssets(
-            __dirname,
-            extRegex
-        );
-
-        imageList = localFiles.map(file => ({
-            label: file.relativePath,
-            url: `./${file.relativePath}`
+            url:
+                `https://raw.githubusercontent.com/ianjonesauthor/StreamFX/main/${img.path}`
         }));
+    } else {
+        console.log(
+            `[Assets] Loaded ${imageList.length} local image(s).`
+        );
     }
 
     imageList.sort((a, b) =>
@@ -1263,48 +1548,46 @@ app.get('/get-overlay-images', async (req, res) => {
 // =====================================================
 
 async function handleAudioFetch(req, res, targetFolder) {
-    let audioList = [];
-
     const extRegex = /\.(mp3|m4a)$/i;
 
-    try {
+    // Scan the local folder first.
+    const localDir = path.join(
+        __dirname,
+        targetFolder
+    );
+
+    const localFiles = getLocalRepoAssets(
+        localDir,
+        extRegex,
+        __dirname
+    );
+
+    let audioList = localFiles.map(file => ({
+        label: file.relativePath,
+        url: `./${file.relativePath}`
+    }));
+
+    // Only contact GitHub when the local folder is empty.
+    if (audioList.length === 0) {
+        console.log(
+            `[Assets] No local audio found in ${targetFolder}. Checking GitHub fallback.`
+        );
+
         const ghAudio = await fetchGitHubRepoAssets(
             targetFolder,
             extRegex
         );
 
-        if (ghAudio.length > 0) {
-            audioList = ghAudio.map(audio => ({
-                label: audio.path,
+        audioList = ghAudio.map(audio => ({
+            label: audio.path,
 
-                url:
-                    `https://raw.githubusercontent.com/ianjonesauthor/StreamFX/main/${audio.path}`
-            }));
-        }
-
-    } catch (error) {
-        console.log(
-            `[GitHub] Audio fetch fallback for ${targetFolder}:`,
-            error.message
-        );
-    }
-
-    if (audioList.length === 0) {
-        const localDir = path.join(
-            __dirname,
-            targetFolder
-        );
-
-        const localFiles = getLocalRepoAssets(
-            localDir,
-            extRegex,
-            __dirname
-        );
-
-        audioList = localFiles.map(file => ({
-            label: file.relativePath,
-            url: `./${file.relativePath}`
+            url:
+                `https://raw.githubusercontent.com/ianjonesauthor/StreamFX/main/${audio.path}`
         }));
+    } else {
+        console.log(
+            `[Assets] Loaded ${audioList.length} local audio file(s) from ${targetFolder}.`
+        );
     }
 
     audioList.sort((a, b) =>
@@ -1386,6 +1669,19 @@ app.get('/get-user-categories', (req, res) => {
 // SERVER STARTUP AND ERROR HANDLING
 // =====================================================
 
+// Clear the previous session's browser command flag.
+// The launcher creates a fresh flag after opening the browser.
+try {
+    if (fs.existsSync(browserCommandFlagPath)) {
+        fs.unlinkSync(browserCommandFlagPath);
+    }
+} catch (error) {
+    console.warn(
+        '[Launcher] Could not reset browser command flag:',
+        error.message
+    );
+}
+
 http.on('error', (error) => {
     console.error('[StreamFX] HTTP server error:', error);
 
@@ -1408,7 +1704,9 @@ http.listen(3000, '0.0.0.0', () => {
     console.log('');
     console.log('Native Windows TTS: Available');
     console.log('TikTok LIVE:        Ready to connect');
-    console.log('GitHub assets:      Enabled');
+    console.log('Viewer ranking:     Live likes enabled');
+    console.log('Asset loading:      Local first, GitHub fallback');
+    console.log('Launcher API:       Enabled');
     console.log('');
     console.log('StreamFX Live is listening on port 3000.');
     console.log('Keep this terminal window open.');

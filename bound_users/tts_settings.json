@@ -1,17 +1,17 @@
 {
   "enabled": true,
-  "defaultVoice": "Microsoft Catherine",
-  "rate": 1.2,
+  "defaultVoice": "Microsoft Hazel",
+  "rate": 1.1,
   "pitch": 1.4,
-  "volume": 0.5,
+  "volume": 0.7,
   "users": {
     "absinthe_00": {
       "enabled": true,
-      "voice": "Google UK English Female"
+      "voice": "Microsoft Catherine"
     },
     "bra_wash": {
       "enabled": true,
-      "voice": "Google UK English Female"
+      "voice": "Microsoft Mark"
     },
     "doom907": {
       "enabled": true,
@@ -19,7 +19,7 @@
     },
     "gnarpaws": {
       "enabled": true,
-      "voice": "Google US English"
+      "voice": "Microsoft Zira"
     },
     "hellosausagebooks": {
       "enabled": true,
@@ -27,23 +27,23 @@
     },
     "imikebeardva": {
       "enabled": true,
-      "voice": ""
+      "voice": "Microsoft David"
     },
     "imjonesauthor": {
       "enabled": true,
-      "voice": ""
+      "voice": "Microsoft George"
     },
     "jenjen69300": {
       "enabled": true,
-      "voice": "Google UK English Female"
+      "voice": "Microsoft Susan"
     },
     "laura.r.reads": {
       "enabled": true,
-      "voice": "Google UK English Female"
+      "voice": "Microsoft Hazel"
     },
     "mario5ive": {
       "enabled": true,
-      "voice": ""
+      "voice": "Microsoft George"
     },
     "missmeanface": {
       "enabled": true,
@@ -55,7 +55,7 @@
     },
     "sherriberry351": {
       "enabled": true,
-      "voice": ""
+      "voice": "Microsoft Susan"
     },
     "sirflanksalot_71": {
       "enabled": true,
@@ -63,7 +63,7 @@
     },
     "thatcanadiangamergirl": {
       "enabled": true,
-      "voice": "Google US English"
+      "voice": "Microsoft Zira"
     },
     "thatsdaddyv2you": {
       "enabled": true,
@@ -71,11 +71,11 @@
     },
     "vickie_books": {
       "enabled": true,
-      "voice": "Google Nederlands"
+      "voice": "Microsoft Zira"
     },
     "yummyzigzag01": {
       "enabled": true,
-      "voice": "Google UK English Male"
+      "voice": "Microsoft David"
     },
     "yummyzigzag4": {
       "enabled": true,
@@ -87,7 +87,7 @@
     },
     "sky47044": {
       "enabled": true,
-      "voice": ""
+      "voice": "Microsoft Catherine"
     }
   }
 }

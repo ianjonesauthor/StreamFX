@@ -1,158 +1,418 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>StreamFX Live - Overlay</title>
-    <style>
-        body {
-            margin: 0;
-            padding: 0;
-            background: transparent;
-            overflow: hidden;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StreamFX Live - Alert Overlay</title>
 
-        #alert-container {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            pointer-events: none;
-        }
+<style>
+* {
+    box-sizing: border-box;
+}
 
-        .alert-box {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            animation: fadeInOut var(--anim-duration, 6s) ease-in-out forwards;
-            opacity: 0;
-        }
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent !important;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
 
-        .alert-image {
-            max-width: 350px;
-            max-height: 350px;
-            object-fit: contain;
-            filter: drop-shadow(0 10px 20px rgba(0,0,0,0.8));
-            margin-bottom: 15px;
-        }
+#alert-container {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
 
-        .alert-text-card {
-            background: rgba(18, 18, 18, 0.85);
-            border: 2px solid #fe2c55;
-            padding: 12px 25px;
-            border-radius: 12px;
-            color: #fff;
-            box-shadow: 0 8px 25px rgba(0,0,0,0.6);
-        }
+.alert-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    max-width: 90vw;
+    animation: fadeInOut var(--anim-duration, 6s) ease-in-out forwards;
+    opacity: 0;
+}
 
-        .alert-username {
-            font-size: 24px;
-            font-weight: 800;
-            color: #25f4ee;
-            margin-bottom: 4px;
-            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
-        }
+.alert-image {
+    max-width: min(350px, 70vw);
+    max-height: 350px;
+    object-fit: contain;
+    filter: drop-shadow(0 10px 20px rgba(0,0,0,.8));
+    margin-bottom: 15px;
+}
 
-        .alert-message {
-            font-size: 18px;
-            font-weight: 600;
-            color: #ffffff;
-            text-shadow: 0 1px 3px rgba(0,0,0,0.5);
-        }
+.alert-text-card {
+    background: rgba(18,18,18,.90);
+    border: 2px solid #fe2c55;
+    padding: 12px 25px;
+    border-radius: 12px;
+    color: #fff;
+    box-shadow: 0 8px 25px rgba(0,0,0,.6);
+    min-width: 220px;
+    max-width: 85vw;
+}
 
-        @keyframes fadeInOut {
-            0% { transform: scale(0.7); opacity: 0; }
-            15% { transform: scale(1); opacity: 1; }
-            85% { transform: scale(1); opacity: 1; }
-            100% { transform: scale(0.9); opacity: 0; }
-        }
-    </style>
+.alert-username {
+    font-size: 24px;
+    font-weight: 800;
+    color: #25f4ee;
+    margin-bottom: 4px;
+    overflow-wrap: anywhere;
+    text-shadow: 0 2px 4px rgba(0,0,0,.5);
+}
+
+.alert-message {
+    font-size: 18px;
+    font-weight: 600;
+    color: #fff;
+    overflow-wrap: anywhere;
+    text-shadow: 0 1px 3px rgba(0,0,0,.5);
+}
+
+#overlay-debug {
+    display: none;
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: rgba(0,0,0,.8);
+    color: #fff;
+    font-size: 12px;
+    z-index: 9999;
+    pointer-events: auto;
+}
+
+#overlay-debug button {
+    margin-left: 8px;
+    cursor: pointer;
+}
+
+@keyframes fadeInOut {
+    0% {
+        transform: scale(.7);
+        opacity: 0;
+    }
+
+    15% {
+        transform: scale(1);
+        opacity: 1;
+    }
+
+    85% {
+        transform: scale(1);
+        opacity: 1;
+    }
+
+    100% {
+        transform: scale(.9);
+        opacity: 0;
+    }
+}
+</style>
 </head>
+
 <body>
 
-    <div id="alert-container"></div>
+<div id="alert-container"></div>
 
-    <script src="/socket.io/socket.io.js"></script>
-    <script>
-        // ==========================================
-        // OVERLAY TIMING CONFIGURATION (in milliseconds)
-        // Change this value to make alerts stay on screen longer or shorter.
-        // e.g., 6000 = 6 seconds, 10000 = 10 seconds, 15000 = 15 seconds.
-        // ==========================================
-        const ALERT_DURATION = 6000; 
+<div id="overlay-debug">
+    StreamFX: Connecting...
+    <button id="test-alert">Test Alert</button>
+</div>
 
-        const socket = io();
-        const alertContainer = document.getElementById('alert-container');
-        
-        let alertQueue = [];
-        let isPlaying = false;
+<script src="/socket.io/socket.io.js"></script>
 
-        socket.on('trigger_alert', (data) => {
-            alertQueue.push(data);
-            processQueue();
+<script>
+/* STREAMFX LIVE ALERT OVERLAY - @imjonesauthor */
+
+(() => {
+
+    const ALERT_DURATION = 6000;
+    const MAX_QUEUE = 20;
+
+    const alertContainer =
+        document.getElementById('alert-container');
+
+    const debugPanel =
+        document.getElementById('overlay-debug');
+
+    const testButton =
+        document.getElementById('test-alert');
+
+    let alertQueue = [];
+    let isPlaying = false;
+    let audioUnlocked = false;
+
+    // Optional diagnostic mode:
+    // http://localhost:3000/overlay.html?test=1
+
+    const debugMode =
+        new URLSearchParams(window.location.search).get('test') === '1';
+
+    if (debugMode) {
+        debugPanel.style.display = 'block';
+    }
+
+    function debug(message) {
+        console.log('[StreamFX Overlay]', message);
+
+        if (debugMode) {
+            debugPanel.firstChild.textContent =
+                'StreamFX: ' + message;
+        }
+    }
+
+    // Resolve local sound and image paths against StreamFX.
+    function resolveUrl(url) {
+        if (!url || typeof url !== 'string') return '';
+
+        try {
+            return new URL(url, window.location.href).href;
+        } catch (error) {
+            console.warn('[StreamFX Overlay] Invalid URL:', url);
+            return '';
+        }
+    }
+
+    function unlockAudio() {
+        if (audioUnlocked) return;
+
+        const audio = new Audio();
+
+        audio.volume = 0;
+
+        const attempt = audio.play();
+
+        if (attempt && typeof attempt.then === 'function') {
+            attempt.then(() => {
+                audio.pause();
+                audioUnlocked = true;
+                debug('Audio enabled');
+            }).catch(() => {
+                debug('Audio awaiting browser permission');
+            });
+        }
+    }
+
+    // Browser source interaction can unlock audio.
+    document.addEventListener('click', unlockAudio, { once: true });
+
+    function queueAlert(data) {
+
+        if (!data || typeof data !== 'object') {
+            console.warn('[StreamFX Overlay] Invalid alert:', data);
+            return;
+        }
+
+        const alertData = {
+            username: String(data.username || 'Viewer'),
+            text: String(data.text || 'Triggered an alert!'),
+            imageUrl: resolveUrl(data.imageUrl),
+            soundUrl: resolveUrl(data.soundUrl)
+        };
+
+        if (alertQueue.length >= MAX_QUEUE) {
+            console.warn('[StreamFX Overlay] Alert queue full.');
+            return;
+        }
+
+        alertQueue.push(alertData);
+
+        debug('Alert received');
+
+        processQueue();
+    }
+
+    function processQueue() {
+
+        if (isPlaying || alertQueue.length === 0) return;
+
+        isPlaying = true;
+
+        const alertData = alertQueue.shift();
+
+        showAlert(alertData);
+    }
+
+    function playAlertSound(soundUrl) {
+
+        if (!soundUrl) return;
+
+        const audio = new Audio(soundUrl);
+
+        audio.volume = 1;
+
+        audio.play().then(() => {
+            debug('Playing alert sound');
+        }).catch(error => {
+            console.warn(
+                '[StreamFX Overlay] Sound could not play:',
+                error.message
+            );
         });
+    }
 
-        function processQueue() {
-            if (isPlaying || alertQueue.length === 0) return;
-            isPlaying = true;
+    function showAlert(data) {
 
-            const alertData = alertQueue.shift();
-            showAlert(alertData);
+        alertContainer.replaceChildren();
+
+        const box = document.createElement('div');
+
+        box.className = 'alert-box';
+
+        box.style.setProperty(
+            '--anim-duration',
+            (ALERT_DURATION / 1000) + 's'
+        );
+
+        if (data.imageUrl) {
+
+            const img = document.createElement('img');
+
+            img.className = 'alert-image';
+            img.alt = '';
+            img.src = data.imageUrl;
+
+            img.onerror = () => {
+                img.remove();
+            };
+
+            box.appendChild(img);
         }
 
-        function showAlert(data) {
-            // Clear container
-            alertContainer.innerHTML = '';
+        const textCard = document.createElement('div');
 
-            const box = document.createElement('div');
-            box.className = 'alert-box';
-            box.style.setProperty('--anim-duration', (ALERT_DURATION / 1000) + 's');
+        textCard.className = 'alert-text-card';
 
-            // Add image if URL exists
-            if (data.imageUrl && data.imageUrl.trim() !== '') {
-                const img = document.createElement('img');
-                img.src = data.imageUrl;
-                img.className = 'alert-image';
-                img.onerror = () => { img.style.display = 'none'; };
-                box.appendChild(img);
-            }
+        const username = document.createElement('div');
 
-            // Text Card
-            const textCard = document.createElement('div');
-            textCard.className = 'alert-text-card';
+        username.className = 'alert-username';
 
-            const userDiv = document.createElement('div');
-            userDiv.className = 'alert-username';
-            userDiv.innerText = `@${data.username}`;
-            textCard.appendChild(userDiv);
+        username.textContent =
+            '@' + data.username.replace(/^@/, '');
 
-            const msgDiv = document.createElement('div');
-            msgDiv.className = 'alert-message';
-            msgDiv.innerText = data.text;
-            textCard.appendChild(msgDiv);
+        const message = document.createElement('div');
 
-            box.appendChild(textCard);
-            alertContainer.appendChild(box);
+        message.className = 'alert-message';
 
-            // Play sound if assigned
-            if (data.soundUrl) {
-                const audio = new Audio(data.soundUrl);
-                audio.play().catch(e => console.log("Audio play blocked or missing:", e));
-            }
+        message.textContent = data.text;
 
-            // Remove box after configured duration completes
-            setTimeout(() => {
-                alertContainer.innerHTML = '';
-                isPlaying = false;
-                processQueue(); // process next in queue
-            }, ALERT_DURATION);
-        }
-    </script>
+        textCard.append(username, message);
+
+        box.appendChild(textCard);
+
+        alertContainer.appendChild(box);
+
+        playAlertSound(data.soundUrl);
+
+        debug('Showing @' + data.username);
+
+        // Finish this alert before displaying the next.
+        setTimeout(() => {
+
+            box.remove();
+
+            isPlaying = false;
+
+            processQueue();
+
+        }, ALERT_DURATION);
+    }
+
+    // ==========================================
+    // SOCKET.IO CONNECTION
+    // ==========================================
+
+    if (typeof io !== 'function') {
+
+        debug('Socket.IO failed to load');
+
+        console.error(
+            '[StreamFX Overlay] Socket.IO library unavailable.'
+        );
+
+        return;
+    }
+
+    const socket = io({
+        reconnection: true,
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 5000
+    });
+
+    socket.on('connect', () => {
+
+        debug('Connected');
+
+        console.log(
+            '[StreamFX Overlay] Connected to server:',
+            socket.id
+        );
+    });
+
+    socket.on('disconnect', reason => {
+
+        debug('Disconnected - reconnecting');
+
+        console.warn(
+            '[StreamFX Overlay] Disconnected:',
+            reason
+        );
+    });
+
+    socket.on('connect_error', error => {
+
+        debug('Connection error');
+
+        console.error(
+            '[StreamFX Overlay] Connection error:',
+            error.message
+        );
+    });
+
+    // Main StreamFX alert event.
+    socket.on('trigger_alert', data => {
+
+        console.log(
+            '[StreamFX Overlay] Trigger received:',
+            data
+        );
+
+        queueAlert(data);
+    });
+
+    // ==========================================
+    // TEST ALERT
+    // ==========================================
+
+    if (debugMode) {
+
+        testButton.addEventListener('click', () => {
+
+            unlockAudio();
+
+            queueAlert({
+                username: 'StreamFX Test',
+                text: 'Alert overlay is working!',
+                imageUrl: '',
+                soundUrl: ''
+            });
+
+        });
+    }
+
+})();
+</script>
+
 </body>
 </html>
